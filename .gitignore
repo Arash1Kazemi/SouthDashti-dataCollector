@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+data/*.db
+data/exports/
+.env
+.DS_Store
+backups/
+.claude/launch.json
