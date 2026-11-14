@@ -1,94 +1,118 @@
-# Dashti LLM — Data Collector
+# Dashti Collector
 
-Single-page site for collecting Persian → Dashti translations (statements, Q&A pairs, peer reviews) for fine-tuning the Dashti language model.
-
-## Structure
+A site where native Dashti speakers translate Persian sentences into their own Dashti, answer
+Q&A pairs, and review each other's work. The data trains a Dashti language model
+(see the sibling repo `South-Dashti-dialect`).
 
 ```
-app.py         whole backend in one file: DB, models, API, migrations/backup/restore/seed CLI, backup scheduler
-migrations/    Alembic migrations (the ONLY way the schema changes)
-smoke_test.py  end-to-end test against a running server
-frontend/      index.html, style.css, app.js, fonts/ (RTL, mobile-first, light-only, no external CDNs)
-data/          sentences.json (sentence bank), dashti.db (local SQLite, git-ignored)
+backend/    NestJS 11 + TypeORM + PostgreSQL API      → /api/*,  docs at /api/docs
+frontend/   Next.js 16 site (Persian, RTL, mobile)     → proxies /api/* to the API
+docker-compose.yml   db + api + web + daily db-backup
+.github/workflows/   ci.yml (checks) and deploy.yml (vm-mini)
+docs/DEPLOY.md       server setup, deploys, backups, restore, rollback
 ```
+
+## How it works
+
+- **Contributors are anonymous**: nickname, region, native-speaker flag, age range, consent. The
+  browser keeps a random token; the server stores only its sha256.
+- **Tasks**: 50% statements, 35% Q&A (question and answer both translated), 15% review. The
+  least-translated prompt is served first, so coverage stays even. Contributors can pick a type.
+- **Reviews**: only native speakers, and only translations from **their own region**, so one
+  variety never down-votes another. Verdicts: up / down / edit (edit saves a corrected text).
+- **Skips**: "skip" (not sure) or "not natural in Dashti". The admin page lists the most-flagged
+  prompts so they can be reworded or deactivated.
+- **Region is on every row.** The current data is western Dashti (Shahniya, Bord Khun). Never
+  merge regions without checking.
 
 ## Run locally
 
-```bash
-uv venv -p 3.12 .venv && uv pip install -r requirements.txt
-.venv/bin/python app.py migrate                  # create / update the schema
-.venv/bin/python app.py seed                     # load data/sentences.json (safe to re-run)
-.venv/bin/uvicorn app:app --reload --port 8000
-# open http://localhost:8000   ·   API docs: http://localhost:8000/api/docs
-```
-
-The server refuses to start if the database schema is behind the code; run `migrate`.
-
-## Environment variables
-
-| Name | Default | Purpose |
-|---|---|---|
-| `DATABASE_URL` | SQLite in `data/` | PostgreSQL URL in production |
-| `ADMIN_KEY` | `dev-admin-key` | Protects `/api/export` |
-| `APP_ENV` | `development` | Set `production` on the server: the app then refuses to start on SQLite or with the default `ADMIN_KEY` |
-| `BACKUP_TARGET` | — | `s3` (object storage) or `dir` (persistent disk). **Required in production** |
-| `BACKUP_S3_ENDPOINT` / `_BUCKET` / `_ACCESS_KEY` / `_SECRET_KEY` | — | S3-compatible storage (Liara / ArvanCloud object storage) |
-| `BACKUP_S3_REGION` / `_PREFIX` / `_ADDRESSING` | `us-east-1` / `dashti-backups/` / `path` | Only if the provider needs them |
-| `BACKUP_DIR` | — | For `BACKUP_TARGET=dir`: a disk mounted on the server (not the container's own disk) |
-| `BACKUP_INTERVAL_HOURS` | `24` | How often the server backs up |
-| `BACKUP_KEEP_RECENT` / `BACKUP_KEEP_MONTHLY` | `30` / `24` | Rotation: newest N, plus the first backup of each of the last N months |
-| `BACKUP_SCHEDULE` | `on` | `off` disables the in-app scheduler (manual/admin backups still work) |
-
-## Data safety
-
-**Backups run on the server, inside the app.** With `BACKUP_TARGET` set, the running server checks every 15 minutes and backs up once every `BACKUP_INTERVAL_HOURS`. It also checks about a minute after each start or redeploy. With several workers, a Postgres advisory lock makes sure only one of them backs up.
-
-Each backup goes through these steps:
-
-1. Takes a consistent snapshot of all data tables.
-2. Writes it as gzipped JSON lines with a header (schema version) and a footer (row counts).
-3. Re-reads the file to verify it.
-4. Uploads it with a `.sha256` next to it.
-5. Rotates old backups.
-
-Nothing is written to anyone's laptop; files go to object storage or a mounted disk. Every attempt, including failures, is recorded in the `backup_runs` table.
-
-```
-GET  /api/admin/backups?key=ADMIN_KEY   # history + what's stored
-POST /api/admin/backups?key=ADMIN_KEY   # back up now
-```
-
-From a shell on the server: `python app.py backup`, `python app.py backups`.
-
-**Schema changes.** Edit the model in `app.py`, then:
+Needs Node 22 and a Postgres 16. Quickest Postgres:
 
 ```bash
-.venv/bin/python app.py makemigration "add X to Y"   # review the generated file in migrations/versions/
-.venv/bin/python app.py migrate                      # backs up first if the DB has data; in production refuses without BACKUP_TARGET
+docker run -d --name dashti-pg-dev -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=dashti -p 5433:5432 postgres:16-alpine
 ```
 
-Never drop or recreate tables. The baseline migration refuses to downgrade.
-
-**Restore (practise this).** Point `DATABASE_URL` at a new, empty database, then:
+API (port 4100):
 
 ```bash
-python app.py migrate                   # or: migrate <version> for a backup from an older schema
-python app.py restore dashti_<timestamp>_daily.jsonl.gz
+cd backend && cp .env.example .env && npm install
+```
+```bash
+npm run migration:run && npm run seed && npm run start:dev
 ```
 
-`restore` refuses a non-empty database and refuses a file whose checksum or row counts don't match. It inserts everything in one transaction and fixes the Postgres id sequences. Switching the app to the restored DB is a manual `DATABASE_URL` change.
+Site (port 3000, proxies `/api` to `localhost:4100`):
 
-**Also:** turn on the provider's own database backups in the Liara / ArvanCloud panel as a second, independent layer.
-
-## Export training data
-
-```
-GET /api/export?key=ADMIN_KEY&format=pairs   # Persian→Dashti pairs (+ reviewer edits), JSONL
-GET /api/export?key=ADMIN_KEY&format=chat    # Dashti Q&A in chat format for SFT, JSONL
+```bash
+cd frontend && npm install && npm run dev
 ```
 
-Each line carries `region`, `native` and vote counts (`up`/`down`) so low-quality rows can be filtered before training.
+Admin page: http://localhost:3000/admin with the `ADMIN_API_KEY` from `backend/.env`.
 
-## Task mix
+### Whole stack in Docker
 
-`TASK_WEIGHTS` in `app.py`: 50% statements, 35% Q&A, 15% peer review. Each sentence is served to whoever needs it most (lowest `translation_count` first), so coverage stays even.
+```bash
+cp .env.example .env
+```
+```bash
+docker compose build && docker compose up -d --wait db && docker compose run --rm --no-deps api npm run migration:run:prod && docker compose run --rm --no-deps api node dist/seed.js && docker compose up -d --wait
+```
+
+Open http://localhost:8080 (`APP_PORT`).
+
+## Tests
+
+```bash
+cd backend && npm run lint:check && npm test
+```
+
+E2E runs the whole contributor → review → export flow against a real, migrated and seeded database.
+Point it at a throwaway database, never the dev one:
+
+```bash
+cd backend && DB_NAME=dashti_test npm run test:e2e
+```
+
+```bash
+cd frontend && npm run lint && npm run typecheck && npm run build
+```
+
+CI runs all of these on every PR, plus a check that the entities match the migrations.
+
+## Schema changes
+
+Never `synchronize`. Edit the entity, then generate and review a migration:
+
+```bash
+cd backend && npm run migration:generate -- src/migrations/AddSomething
+```
+
+The deploy backs up the database before running migrations.
+
+## Prompt bank
+
+`backend/data/sentences.json` (`statements: [{fa, category}]`, `qa: [{q, a, category}]`). The seed
+adds only new prompts and runs on every deploy, so adding sentences is: edit the file, push.
+The admin page can also import a JSON file of the same shape.
+
+## Exports (admin)
+
+`GET /api/admin/export?format=…[&region=…]` with header `x-admin-key`, or the buttons on `/admin`.
+
+| format | what |
+|---|---|
+| `pairs` | JSONL, one Persian→Dashti pair per line; peer edits as extra lines (`source: peer_edit`) |
+| `chat` | JSONL chat turns from Q&A for SFT; a down-voted original is replaced by its edit |
+| `curated-sentences` | CSV with the columns of `South-Dashti-dialect/data/curated/sentences.csv` |
+| `curated-conversations` | CSV like `conversations.csv` (each Q&A = two turns) |
+| `curated-speakers` | CSV like `speakers.csv` |
+
+Every row carries `region`, vote counts and `verified` (at least one up vote, no down votes)
+so weak rows can be filtered before training.
+
+## Rules
+
+- Never invent Dashti text (examples, guide samples, test data). Use a `TODO(Ash)` instead.
+- No real names or contact details, ever.
+- No external CDNs or fonts: contributors are in Iran. Vazirmatn is self-hosted.

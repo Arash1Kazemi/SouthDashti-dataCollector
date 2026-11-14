@@ -1,0 +1,35 @@
+import { Transform } from 'class-transformer';
+import { Equals, IsBoolean, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+    AGE_RANGES,
+    NICKNAME_MAX_LENGTH,
+    REGIONS,
+    type AgeRange,
+    type Region,
+} from '../../../core/common/constants';
+import { normalizeText } from '../../../core/common/text';
+
+export class JoinDto {
+    /** A nickname shown on the leaderboard. Not a real name. */
+    @Transform(({ value }: { value: unknown }) =>
+        typeof value === 'string' ? normalizeText(value) : value,
+    )
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(NICKNAME_MAX_LENGTH)
+    nickname: string;
+
+    @IsIn(REGIONS)
+    region: Region;
+
+    @IsBoolean()
+    isNative: boolean;
+
+    @IsIn(AGE_RANGES)
+    ageRange: AgeRange;
+
+    /** Must be true: the contributor agreed their translations may be used to train an open model. */
+    @IsBoolean()
+    @Equals(true, { message: 'consent must be given' })
+    consent: boolean;
+}
