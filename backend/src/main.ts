@@ -58,7 +58,7 @@ async function bootstrap() {
         .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
 
-    const port = process.env.PORT || 4000;
+    const port = process.env.PORT || 4100;
     await app.listen(port, '0.0.0.0');
     console.log(`Dashti Collector API running on http://0.0.0.0:${port}/api`);
 }
