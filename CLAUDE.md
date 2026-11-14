@@ -3,7 +3,7 @@
 ## Goal
 We are building a language model for **Dashti** (a low-resource Iranian language/dialect of Dashti County, Bushehr Province) that can **understand and answer questions in Dashti**. Purpose: preserve the language and make it usable in AI. This is a university project-course (Persian Gulf University, Bushehr), fall 2026 term, with weekly progress presentations.
 
-Team: Ali (project manager, native Dashti speaker, final judge of Dashti quality) + 3 developers.
+Team: Ash (project manager, native Dashti speaker, final judge of Dashti quality) + 3 developers.
 
 ## Approach
 - No training from scratch. Fine-tune an open-weight multilingual model that already handles Persian (Dashti is close to Persian).
@@ -20,31 +20,29 @@ Team: Ali (project manager, native Dashti speaker, final judge of Dashti quality
 - Always keep `region` metadata attached to data so varieties can be separated.
 
 ## Current component: data collection site (this repo)
-Single-page site where Dashti speakers translate Persian sentences into Dashti.
-- `backend/app/` FastAPI + SQLAlchemy (SQLite locally, PostgreSQL in production via `DATABASE_URL`). Also serves the frontend.
-- `frontend/` plain HTML/CSS/JS, RTL, mobile-first, Persian UI, self-hosted Vazirmatn font.
-- `data/sentences.json` Persian sentence bank; `scripts/seed.py` loads it (idempotent).
-- Task mix: 50% single statements, 35% Q&A pairs (translate both question and answer), 15% peer review (up/down/edit).
-- `/api/export?key=ADMIN_KEY&format=pairs|chat` → JSONL for training.
-- `scripts/smoke_test.py` runs an end-to-end test against a running server. Run it after backend changes.
-
-Run locally:
-    .venv/bin/python -m scripts.seed
-    .venv/bin/uvicorn backend.app.main:app --reload --port 8000
+Site where Dashti speakers translate Persian sentences into Dashti and review each other. See README.md.
+- `backend/` NestJS 11 + TypeORM + PostgreSQL, same layout as the aura-apps backends (`src/core`, `src/modules`, deny-by-default `x-admin-key` guard with `@Public()`). Schema changes only via migrations, never `synchronize`.
+- `frontend/` Next.js 16, Persian, RTL, mobile-first, self-hosted Vazirmatn. The browser only calls same-origin `/api/*`; Next rewrites it to the API (target baked in at build time).
+- `backend/data/sentences.json` Persian prompt bank; the seed adds only new prompts and runs on every deploy.
+- Task mix: 50% statements, 35% Q&A, 15% review. Reviews only by native speakers of the same region.
+- Admin exports (`/admin` or `/api/admin/export`): `pairs`/`chat` JSONL and `curated-*` CSVs matching `South-Dashti-dialect/data/curated/`.
+- After backend changes run `npm run lint:check && npm test` and the e2e test against a throwaway DB (`DB_NAME=dashti_test npm run test:e2e`).
+- Local dev: Postgres on 5433, API on 4100 (4000 is in a Windows reserved port range here), site on 3000.
+- Deploy: push to `main` → `.github/workflows/deploy.yml` → vm-mini (Docker, images built in CI). Runbook: `docs/DEPLOY.md`.
 
 ## Hard constraints
-- **Contributors are in Iran.** The site must work without a VPN: no Google Fonts, no external CDNs, no Firebase/Supabase/Vercel. Self-host all assets. Deployment target: an Iranian PaaS (Liara or ArvanCloud) with PostgreSQL.
-- **Never invent Dashti text.** You don't reliably know Dashti. Do not write Dashti examples, translations or guide samples. Leave a clearly marked `TODO(Ali)` instead. Persian source sentences are fine.
+- **Contributors are in Iran.** The site must work without a VPN: no Google Fonts, no external CDNs, no Firebase/Supabase/Vercel. Self-host all assets. Deployment is Docker on vm-mini (like the other aura apps); confirm it opens from Iranian connections without a VPN before distributing. If it doesn't, move the same compose stack to an Iranian host (Liara / ArvanCloud).
+- **Never invent Dashti text.** You don't reliably know Dashti. Do not write Dashti examples, translations or guide samples. Leave a clearly marked `TODO(Ash)` instead. Persian source sentences are fine.
 - Collect no real names or contact info: nickname, region, native-speaker flag, age range and consent only.
 - Keep the UI in colloquial, friendly Persian. Code, comments and docs in English.
-- Python 3.12 (managed with `uv`). Don't upgrade to 3.14+ (dependency wheels lag).
+- Node 22, TypeScript. Backend code style: the Insect/Bird backends (prettier 4 spaces, single quotes).
 
 ## Roadmap
-1. ✅ Data collection site (local MVP working)
-2. Grow the sentence bank to ~1000 sentences and Q&A pairs (Ali reviews them)
-3. Deploy to Liara + PostgreSQL, set a strong `ADMIN_KEY`, daily backups
+1. ✅ Data collection site (NestJS + Next.js + Postgres, Dockerized, CI/CD)
+2. Grow the sentence bank to ~1000 sentences and Q&A pairs (Ash reviews them)
+3. Deploy (docs/DEPLOY.md): strong `ADMIN_API_KEY`, daily backups, check access from Iran without VPN
 4. Distribute to Dashti speakers; monitor quality via peer reviews
-5. Base-model selection: fixed 30-prompt Dashti eval set, scored 0–2 by Ali
+5. Base-model selection: fixed 30-prompt Dashti eval set, scored 0–2 by Ash
 6. Continued pretraining → SFT → human evaluation (watch for drift back into Persian)
 
 ## How to work with me
