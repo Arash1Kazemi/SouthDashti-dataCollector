@@ -1,9 +1,5 @@
-.venv/
-__pycache__/
-*.pyc
-data/*.db
-data/exports/
+node_modules/
 .env
+.env.local
 .DS_Store
-backups/
 .claude/launch.json
