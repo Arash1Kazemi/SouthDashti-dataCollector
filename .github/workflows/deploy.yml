@@ -1,0 +1,89 @@
+name: CD - Deploy
+
+# Push to main -> full CI -> build images HERE (not on the small shared server)
+# -> ship them with docker save/load -> back up the DB -> migrate -> seed -> restart.
+#
+# Server: vm-mini. App folder /var/www/dashti-collector holds only .env (secrets,
+# never touched by deploys) and docker-compose.yml (copied each deploy).
+# Required GitHub secrets: SERVER_HOST, SERVER_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS.
+# See docs/DEPLOY.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      SERVER: ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}
+      APP_DIR: /var/www/dashti-collector
+      TAG: ${{ github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build images
+        run: |
+          docker build -t "dashti-api:$TAG" ./backend
+          docker build -t "dashti-web:$TAG" ./frontend
+          docker save "dashti-api:$TAG" "dashti-web:$TAG" | gzip > images.tar.gz
+          ls -lh images.tar.gz
+
+      - name: Load SSH key and server fingerprint
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload images and compose file
+        run: |
+          ssh "$SERVER" "test -f $APP_DIR/.env || { echo 'FATAL: $APP_DIR/.env missing (see docs/DEPLOY.md)'; exit 1; }"
+          scp images.tar.gz "$SERVER:/tmp/dashti-images-$TAG.tar.gz"
+          scp docker-compose.yml "$SERVER:$APP_DIR/docker-compose.yml"
+
+      - name: Back up, migrate, seed, restart
+        run: |
+          ssh "$SERVER" "bash -s $APP_DIR $TAG" <<'REMOTE'
+          set -euo pipefail
+          APP_DIR="$1"; TAG="$2"
+          cd "$APP_DIR"
+
+          gunzip -c "/tmp/dashti-images-$TAG.tar.gz" | docker load
+          rm -f "/tmp/dashti-images-$TAG.tar.gz"
+          # compose runs :latest; the sha tags stay around for rollbacks.
+          docker tag "dashti-api:$TAG" dashti-api:latest
+          docker tag "dashti-web:$TAG" dashti-web:latest
+
+          docker compose up -d --no-build --wait db db-backup
+          # Contributor data is precious: snapshot before any schema change.
+          docker compose exec -T db-backup /backup.sh
+          # One-off containers, not `exec` into the running API: they can't race its restart loop.
+          docker compose run --rm --no-deps api npm run migration:run:prod
+          docker compose run --rm --no-deps api node dist/seed.js
+          docker compose up -d --no-build --wait --wait-timeout 300 --remove-orphans
+          docker compose ps
+
+          PORT="$(grep -E '^APP_PORT=' .env | cut -d= -f2 | tr -d "'\" ")"
+          curl -fsS "http://127.0.0.1:$PORT/api/health"; echo
+
+          # Keep the 3 newest image tags of each kind.
+          for img in dashti-api dashti-web; do
+            docker images "$img" --format '{{.Tag}} {{.CreatedAt}}' | grep -v '^latest ' | sort -k2 -r \
+              | tail -n +4 | awk '{print $1}' | xargs -r -I{} docker rmi "$img:{}" || true
+          done
+          echo "DEPLOY OK - serving $TAG"
+          REMOTE
