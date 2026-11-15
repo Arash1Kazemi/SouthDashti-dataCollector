@@ -70,7 +70,7 @@ jobs:
 
           docker compose up -d --no-build --wait db db-backup
           # Contributor data is precious: snapshot before any schema change.
-          docker compose exec -T db-backup /backup.sh
+          docker compose exec -T db-backup /backup.sh < /dev/null
           # The one-shot `migrate` service runs migrations + seed; the API only
           # starts if it succeeds, so a failed migration leaves the old API running.
           docker compose up -d --no-build --wait --wait-timeout 300 --remove-orphans
