@@ -1,7 +1,7 @@
 name: CD - Deploy
 
 # Push to main -> full CI -> build images HERE (not on the small shared server)
-# -> ship them with docker save/load -> back up the DB -> migrate -> seed -> restart.
+# -> ship them with docker save/load -> back up the DB -> `up` (its migrate job migrates and seeds).
 #
 # Server: vm-mini. App folder /var/www/dashti-collector holds only .env (secrets,
 # never touched by deploys) and docker-compose.yml (copied each deploy).
@@ -71,10 +71,10 @@ jobs:
           docker compose up -d --no-build --wait db db-backup
           # Contributor data is precious: snapshot before any schema change.
           docker compose exec -T db-backup /backup.sh
-          # One-off containers, not `exec` into the running API: they can't race its restart loop.
-          docker compose run --rm --no-deps api npm run migration:run:prod
-          docker compose run --rm --no-deps api node dist/seed.js
+          # The one-shot `migrate` service runs migrations + seed; the API only
+          # starts if it succeeds, so a failed migration leaves the old API running.
           docker compose up -d --no-build --wait --wait-timeout 300 --remove-orphans
+          docker compose logs migrate | tail -n 5
           docker compose ps
 
           PORT="$(grep -E '^APP_PORT=' .env | cut -d= -f2 | tr -d "'\" ")"
