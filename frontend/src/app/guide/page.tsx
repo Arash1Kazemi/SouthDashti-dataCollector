@@ -27,10 +27,9 @@ export default function GuidePage() {
         <li>نیم‌فاصله رو مثل فارسی استفاده کن، مثلاً «می‌رم»، «خونه‌ها».</li>
         <li>اِعراب (زیر و زبر) فقط جایی که بدون اون کلمه اشتباه خونده می‌شه.</li>
       </ul>
-      <div className="todo">
-        TODO(Ash): قانون‌های املای صداهایی که تو فارسی نیستن، پیشوند فعل‌ها و پسوندها هنوز تو
-        راهنمای املا تصمیم‌گیری نشدن. بعد از تصمیم، اینجا با مثال دشتی (نوشتهٔ خودت) اضافه بشن.
-      </div>
+      {/* TODO(Ash): spelling rules for sounds Persian doesn't have, verb prefixes and
+          suffixes are still undecided in orthography_guide.md (sections 3–4). Once decided,
+          add them here as <li> items with Dashti examples written by Ash. */}
 
       <h2>سؤال و جواب</h2>
       <ul>
@@ -61,7 +60,8 @@ export default function GuidePage() {
           گفته نمی‌شه. اگه می‌تونی، درستش کن؛ این خیلی کمک می‌کنه.
         </li>
       </ul>
-      <div className="todo">TODO(Ash): یکی دو تا مثال واقعی از «درسته» و «غلطه» اینجا بذار.</div>
+      {/* TODO(Ash): add one or two real examples of a translation to mark «درسته» and one
+          to mark «غلطه» (e.g. plain Persian, or changed meaning), written by Ash. */}
 
       <p style={{ marginTop: 24, marginBottom: 0 }}>
         <Link href="/contribute" className="btn btn-primary">
