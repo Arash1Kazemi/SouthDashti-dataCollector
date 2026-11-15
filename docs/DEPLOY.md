@@ -90,8 +90,11 @@ Add the `.pub` to `~/.ssh/authorized_keys` on the server. GitHub repo secrets:
 ## Deploys
 
 Push to `main`. `deploy.yml` runs CI, then: build images → upload → `docker load` → start db and
-db-backup → **back up** → migrate → seed (adds only new prompts) → `up -d --wait` → `/api/health`.
-A failed step stops the deploy and the running containers stay as they were before the restart.
+db-backup → **back up** → `up -d --wait` → `/api/health`. During `up`, the one-shot `migrate` service
+runs migrations and the seed (adds only new prompts); the API is only replaced if it succeeds.
+
+> Another server without CI? The stack also runs from a plain clone with
+> `docker compose up -d --build` (see README, "Run it with Docker only"), with optional Caddy HTTPS.
 
 ## Backups and restore
 

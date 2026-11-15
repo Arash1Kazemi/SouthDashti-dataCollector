@@ -50,16 +50,56 @@ cd frontend && npm install && npm run dev
 
 Admin page: http://localhost:3000/admin with the `ADMIN_API_KEY` from `backend/.env`.
 
-### Whole stack in Docker
+### Run it with Docker only (any machine or server)
 
+Needs only Docker with Compose v2 and git: no Node, no Postgres on the host.
+
+```bash
+git clone https://github.com/alibakhsha/llm-project.git && cd llm-project
+```
 ```bash
 cp .env.example .env
 ```
+
+Edit `.env`: set `DB_PASSWORD` and `ADMIN_API_KEY` (`openssl rand -hex 32`), and pick `APP_PORT`. Then:
+
 ```bash
-docker compose build && docker compose up -d --wait db && docker compose run --rm --no-deps api npm run migration:run:prod && docker compose run --rm --no-deps api node dist/seed.js && docker compose up -d --wait
+docker compose up -d --build
 ```
 
-Open http://localhost:8080 (`APP_PORT`).
+That builds both images, starts Postgres, runs the one-shot `migrate` job (creates the schema and
+loads the sentence bank), then starts the API, the site and the daily backup job. Open
+`http://localhost:<APP_PORT>`; the admin page is `/admin` with your `ADMIN_API_KEY`.
+
+To update later: `git pull` and the same `docker compose up -d --build`. The migrate job applies new
+migrations and adds new sentences; existing data is kept.
+
+**Public server with a domain** and no nginx on it: point the domain's DNS A record at the server,
+set `DOMAIN` in `.env`, open ports 80 and 443, then:
+
+```bash
+docker compose --profile https up -d --build
+```
+
+Caddy gets a Let's Encrypt certificate and serves the site over HTTPS. On a server that already has
+nginx (like vm-mini), skip the profile and proxy the domain to `127.0.0.1:<APP_PORT>`
+(see [docs/DEPLOY.md](docs/DEPLOY.md)).
+
+Useful commands:
+
+```bash
+docker compose ps
+```
+```bash
+docker compose logs -f api
+```
+```bash
+docker compose exec -T db-backup /backup.sh
+```
+
+Backups land in `BACKUP_DIR` (default `./backups`). On Linux, create it owned by uid 999 first
+(`mkdir -p backups && sudo chown 999:999 backups`). Never run `docker compose down -v`: `-v` deletes
+the database volume.
 
 ## Tests
 
