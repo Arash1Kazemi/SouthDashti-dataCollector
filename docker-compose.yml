@@ -1,9 +1,16 @@
-# Whole stack: Postgres, the Nest API, the Next.js site, and daily DB backups.
-# Only `web` publishes a port (loopback); nginx on the host proxies the domain to it.
+# Whole stack: Postgres, a one-shot migrate job, the Nest API, the Next.js site,
+# daily DB backups, and (opt-in) Caddy for HTTPS. Nothing but Docker is needed.
 #
-# Local:   cp .env.example .env && docker compose up --build
-# Server:  images are built in CI and loaded with `docker load`; the deploy runs
-#          `docker compose up -d --no-build`. See docs/DEPLOY.md.
+# Any machine:  cp .env.example .env   (then edit it)
+#               docker compose up -d --build
+#   The migrate job creates/updates the schema and loads new sentences before the API
+#   starts, on every `up`. Site: http://localhost:${APP_PORT}
+#
+# Server with its own domain and no reverse proxy yet (Caddy gets the TLS certificate):
+#               set DOMAIN in .env, then  docker compose --profile https up -d --build
+#
+# vm-mini: images are built in CI and loaded with `docker load`, nginx on the host
+# proxies to APP_PORT. See docs/DEPLOY.md.
 
 # Log size limit for every container, so logs can't fill the disk.
 x-logging: &default-logging
@@ -15,7 +22,6 @@ x-logging: &default-logging
 services:
   db:
     image: postgres:16-alpine
-    container_name: dashti-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
@@ -38,7 +44,6 @@ services:
     build:
       context: ./backend
     image: dashti-api:${IMAGE_TAG:-latest}
-    container_name: dashti-api
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -51,14 +56,36 @@ services:
       DB_LOGGING: ${DB_LOGGING:-false}
       ADMIN_API_KEY: ${ADMIN_API_KEY:?set ADMIN_API_KEY in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      # nginx -> Next.js rewrite -> API
-      TRUST_PROXY_HOPS: 2
+      # Proxies in front of the API: nginx or Caddy -> Next.js rewrite -> API = 2.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - dashti-network
+    logging: *default-logging
+
+  # Runs once per `up` and exits: pending migrations, then the seed (adds only new
+  # prompts from backend/data/sentences.json). The API starts only if this succeeds.
+  migrate:
+    build:
+      context: ./backend
+    image: dashti-api:${IMAGE_TAG:-latest}
+    restart: "no"
+    command: ["sh", "-c", "npm run migration:run:prod && node dist/seed.js"]
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
     depends_on:
       db:
         condition: service_healthy
@@ -72,12 +99,12 @@ services:
       args:
         API_INTERNAL_URL: http://api:3000
     image: dashti-web:${IMAGE_TAG:-latest}
-    container_name: dashti-web
     restart: unless-stopped
     ports:
-      # Loopback only: public traffic comes through nginx (TLS). No default on purpose:
-      # on a shared server a silent fallback would grab another app's port.
-      - "127.0.0.1:${APP_PORT:?set APP_PORT in .env}:3000"
+      # Loopback by default: public traffic comes through nginx or Caddy (TLS).
+      # APP_PORT has no default on purpose: on a shared server a silent fallback would
+      # grab another app's port. BIND_ADDRESS=0.0.0.0 exposes plain HTTP to the network.
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:?set APP_PORT in .env}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -95,7 +122,6 @@ services:
   # outside the deploy folder so a deploy can never touch it.
   db-backup:
     image: prodrigestivill/postgres-backup-local:16
-    container_name: dashti-db-backup
     restart: unless-stopped
     environment:
       POSTGRES_HOST: db
@@ -125,9 +151,37 @@ services:
       - dashti-network
     logging: *default-logging
 
+  # Opt-in (`--profile https`): HTTPS on 80/443 with an automatic Let's Encrypt
+  # certificate for DOMAIN. Only for servers that don't already run nginx/Caddy.
+  caddy:
+    image: caddy:2.8-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    # Checked inside the container: compose would enforce a ${DOMAIN:?} even without the profile.
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    command:
+      - sh
+      - -c
+      - 'test -n "$$DOMAIN" || { echo "set DOMAIN in .env to use --profile https"; exit 1; }; exec caddy reverse-proxy --from "$$DOMAIN" --to web:3000'
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - dashti-network
+    logging: *default-logging
+
 networks:
   dashti-network:
     driver: bridge
 
 volumes:
   postgres_data:
+  caddy_data:
+  caddy_config:
