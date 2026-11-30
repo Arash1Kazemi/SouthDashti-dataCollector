@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "خونه" },
-  { href: "/contribute", label: "مشارکت" },
+  { href: "/", label: "خانه" },
+  { href: "/contribute", label: "نوشتن" },
   { href: "/guide", label: "راهنما" },
 ];
 

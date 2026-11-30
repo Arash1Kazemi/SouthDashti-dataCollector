@@ -1,7 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { categoryLabel } from "@/lib/labels";
 import type { Task } from "@/lib/types";
 
 export type TaskAction =
@@ -19,14 +19,23 @@ export type TaskAction =
 interface Props {
   task: Exclude<Task, { type: "done" }>;
   busy: boolean;
+  /** Why the last save failed. The typed text stays; the main button becomes a retry. */
+  saveError: string | null;
+  /** Text restored from an earlier visit (guide, reload, failed save). */
+  initialText?: string;
+  initialAnswer?: string;
+  /** Called on every keystroke so the parent can keep a draft. */
+  onDraft: (text: string, answer: string) => void;
   onAction: (action: TaskAction) => void;
 }
 
 /** The current task. Remounted (via key) for every new task, so local state resets. */
-export function TaskCard({ task, busy, onAction }: Props) {
-  if (task.type === "review") return <ReviewTask task={task} busy={busy} onAction={onAction} />;
-  return <TranslateTask task={task} busy={busy} onAction={onAction} />;
+export function TaskCard(props: Props) {
+  if (props.task.type === "review") return <ReviewTask {...props} task={props.task} />;
+  return <TranslateTask {...props} task={props.task} />;
 }
+
+const LEAVE_TYPED = "متنی که نوشته‌اید پاک می‌شود. برویم سراغ جملهٔ دیگر؟";
 
 /** Submits on Ctrl/Cmd+Enter from any field in the card. */
 function useSubmitShortcut(submit: () => void) {
@@ -42,20 +51,35 @@ function useSubmitShortcut(submit: () => void) {
   };
 }
 
-function Header({ title, category }: { title: string; category: string }) {
+/**
+ * The task heading takes focus on mount, so screen readers and keyboard users
+ * start at the new prompt. It is not a field, so the phone keyboard stays closed.
+ */
+function TaskHeading({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div className="task-kind">
-      <strong>{title}</strong>
-      <span className="pill">{categoryLabel(category)}</span>
+    <h1 ref={ref} tabIndex={-1} className="task-title">
+      {children}
+    </h1>
+  );
+}
+
+function SaveError({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div className="alert alert-error" role="alert" style={{ marginTop: 16 }}>
+      <strong>جمله ثبت نشد.</strong> {message} متن‌تان سر جایش است؛ دوباره «ثبت» را بزنید.
     </div>
   );
 }
 
-function Source({ label, text }: { label: string; text: string }) {
+function KbdHint() {
   return (
-    <div className="source">
-      <div className="source-label">{label}</div>
-      <p className="source-text">{text}</p>
+    <div className="kbd-hint">
+      <kbd>Ctrl</kbd> + <kbd>Enter</kbd> برای ثبت
     </div>
   );
 }
@@ -63,25 +87,39 @@ function Source({ label, text }: { label: string; text: string }) {
 function TranslateTask({
   task,
   busy,
+  saveError,
+  initialText = "",
+  initialAnswer = "",
+  onDraft,
   onAction,
-}: {
-  task: Extract<Task, { type: "statement" | "qa" }>;
-  busy: boolean;
-  onAction: (a: TaskAction) => void;
-}) {
+}: Omit<Props, "task"> & { task: Extract<Task, { type: "statement" | "qa" }> }) {
   const isQa = task.type === "qa";
-  const [text, setText] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [text, setText] = useState(initialText);
+  const [answer, setAnswer] = useState(initialAnswer);
   // Contributors sometimes paste the Persian back. Allow it (some sentences really are the
   // same in Dashti) but make them confirm once.
   const [confirmSame, setConfirmSame] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   const same = (a: string, b: string) => a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
   const identical = same(text, task.faText) || (isQa && same(answer, task.faAnswer));
   const ready = text.trim() !== "" && (!isQa || answer.trim() !== "");
+  const typed = text.trim() !== "" || answer.trim() !== "";
+
+  function update(nextText: string, nextAnswer: string) {
+    setText(nextText);
+    setAnswer(nextAnswer);
+    setConfirmSame(false);
+    setMissing(false);
+    onDraft(nextText, nextAnswer);
+  }
 
   function submit() {
-    if (!ready || busy) return;
+    if (busy) return;
+    if (!ready) {
+      setMissing(true);
+      return;
+    }
     if (identical && !confirmSame) {
       setConfirmSame(true);
       return;
@@ -90,71 +128,91 @@ function TranslateTask({
   }
   const onKeyDown = useSubmitShortcut(submit);
 
+  function skip(reason: "skip" | "unnatural") {
+    if (typed && !window.confirm(LEAVE_TYPED)) return;
+    onAction({ kind: "skip", promptId: task.promptId, reason });
+  }
+
   return (
-    <section className="card" onKeyDown={onKeyDown}>
-      <Header title={isQa ? "سؤال و جواب" : "یه جمله"} category={task.category} />
+    <section className="card task" onKeyDown={onKeyDown} aria-labelledby="task-title">
+      <TaskHeading>
+        <span id="task-title">
+          {isQa ? "این سؤال و جواب را به دشتی چطور می‌گویید؟" : "این جمله را به دشتی چطور می‌گویید؟"}
+        </span>
+      </TaskHeading>
 
       <div className="block">
-        <Source label={isQa ? "سؤال به فارسی" : "به فارسی"} text={task.faText} />
-        <label htmlFor="t-text">{isQa ? "همین سؤال به دشتی" : "به دشتی خودت"}</label>
+        {isQa && <div className="source-label">سؤال</div>}
+        <p className="prompt" lang="fa">
+          {task.faText}
+        </p>
+        <label htmlFor="t-text">
+          {isQa ? "سؤال را همان‌طور که در خانه می‌پرسید بنویسید." : "همان‌طور که در خانه می‌گویید بنویسید."}
+        </label>
         <textarea
           id="t-text"
           value={text}
-          autoFocus
           maxLength={1000}
-          onChange={(e) => {
-            setText(e.target.value);
-            setConfirmSame(false);
-          }}
+          dir="rtl"
+          aria-invalid={(missing && text.trim() === "") || undefined}
+          onChange={(e) => update(e.target.value, answer)}
         />
       </div>
 
       {isQa && (
         <div className="block">
-          <Source label="جواب به فارسی" text={task.faAnswer} />
-          <label htmlFor="t-answer">همین جواب به دشتی</label>
+          <div className="source-label">جواب</div>
+          <p className="prompt" lang="fa">
+            {task.faAnswer}
+          </p>
+          <label htmlFor="t-answer">جواب را هم همان‌طور که در خانه می‌گویید بنویسید.</label>
           <textarea
             id="t-answer"
             value={answer}
             maxLength={1000}
-            onChange={(e) => {
-              setAnswer(e.target.value);
-              setConfirmSame(false);
-            }}
+            dir="rtl"
+            aria-invalid={(missing && answer.trim() === "") || undefined}
+            onChange={(e) => update(text, e.target.value)}
           />
         </div>
       )}
 
-      {confirmSame && (
-        <div className="alert alert-warn" role="alert" style={{ marginTop: 14 }}>
-          این دقیقاً همون فارسیه. اگه تو دشتی هم واقعاً همین‌طوری می‌گن، دوباره «ثبت» رو بزن.
+      {missing && (
+        <div className="alert alert-warn" role="alert" style={{ marginTop: 16 }}>
+          {isQa ? "هم سؤال و هم جواب را به دشتی بنویسید، بعد «ثبت» را بزنید." : "اول جمله را به دشتی بنویسید، بعد «ثبت جمله» را بزنید."}
         </div>
       )}
 
-      <div className="actions">
-        <button type="button" className="btn btn-primary" disabled={!ready || busy} onClick={submit}>
-          {busy ? "در حال ثبت…" : "ثبت و بعدی"}
+      {confirmSame && (
+        <div className="alert alert-warn" role="alert" style={{ marginTop: 16 }}>
+          این دقیقاً همان فارسی است. اگر در دشتی هم واقعاً همین‌طور می‌گویند، دوباره «ثبت» را بزنید.
+        </div>
+      )}
+
+      <SaveError message={saveError} />
+
+      <div className="actions-stack">
+        <button type="button" className="btn btn-primary btn-block btn-lg" disabled={busy} onClick={submit}>
+          {busy ? "در حال ثبت…" : saveError ? "دوباره ثبت کنید" : isQa ? "ثبت سؤال و جواب" : "ثبت جمله"}
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={busy}
-          onClick={() => onAction({ kind: "skip", promptId: task.promptId, reason: "skip" })}
-        >
-          رد کن
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={busy}
-          title="این جمله با طرز حرف زدن دشتی‌ها جور درنمیاد"
-          onClick={() => onAction({ kind: "skip", promptId: task.promptId, reason: "unnatural" })}
-        >
-          تو دشتی این‌طوری نمی‌گن
+        <button type="button" className="btn btn-ghost btn-block" disabled={busy} onClick={() => skip("skip")}>
+          {isQa ? "رفتن به سؤال دیگر" : "رفتن به جملهٔ دیگر"}
         </button>
       </div>
-      <div className="kbd-hint">
-        <kbd>Ctrl</kbd> + <kbd>Enter</kbd> برای ثبت
+      <KbdHint />
+
+      <div className="task-help">
+        <Link href="/guide">راهنمای نوشتن</Link>
+        <details className="report">
+          <summary>گزارش مشکل جمله</summary>
+          <p className="small">
+            اگر این جملهٔ فارسی برای یک دشتی‌زبان عجیب است یا اصلاً این‌طور گفته نمی‌شود، گزارش کنید
+            تا از فهرست برداریم.
+          </p>
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => skip("unnatural")}>
+            این جمله در دشتی این‌طور گفته نمی‌شود
+          </button>
+        </details>
       </div>
     </section>
   );
@@ -163,12 +221,9 @@ function TranslateTask({
 function ReviewTask({
   task,
   busy,
+  saveError,
   onAction,
-}: {
-  task: Extract<Task, { type: "review" }>;
-  busy: boolean;
-  onAction: (a: TaskAction) => void;
-}) {
+}: Omit<Props, "task"> & { task: Extract<Task, { type: "review" }> }) {
   const isQa = task.kind === "qa";
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(task.text);
@@ -191,66 +246,74 @@ function ReviewTask({
   const vote = (verdict: "up" | "down") => onAction({ kind: "review", translationId: task.translationId, verdict });
 
   return (
-    <section className="card" onKeyDown={onKeyDown}>
-      <Header title="بررسی" category={task.category} />
-      <p className="muted small">یکی از هم‌ولایتی‌هات این رو نوشته. به نظرت درسته و طبیعیه؟</p>
+    <section className="card task" onKeyDown={onKeyDown} aria-labelledby="task-title">
+      <TaskHeading>
+        <span id="task-title">در منطقهٔ شما این‌طور می‌گویند؟</span>
+      </TaskHeading>
+      <p className="muted">یکی از هم‌ولایتی‌هایتان این را نوشته است.</p>
 
       <div className="block">
-        <Source label={isQa ? "سؤال به فارسی" : "به فارسی"} text={task.faText} />
+        <div className="source-label">{isQa ? "سؤال به فارسی" : "به فارسی"}</div>
+        <p className="prompt prompt-sm">{task.faText}</p>
         {editing ? (
           <>
             <label htmlFor="r-text">نسخهٔ درست به دشتی</label>
-            <textarea id="r-text" value={text} autoFocus maxLength={1000} onChange={(e) => setText(e.target.value)} />
+            <textarea id="r-text" value={text} maxLength={1000} dir="rtl" onChange={(e) => setText(e.target.value)} />
           </>
         ) : (
-          <div className="source">
+          <>
             <div className="source-label">نوشته به دشتی</div>
             <p className="dashti-text">{task.text}</p>
-          </div>
+          </>
         )}
       </div>
 
       {isQa && task.faAnswer && (
         <div className="block">
-          <Source label="جواب به فارسی" text={task.faAnswer} />
+          <div className="source-label">جواب به فارسی</div>
+          <p className="prompt prompt-sm">{task.faAnswer}</p>
           {editing ? (
             <>
               <label htmlFor="r-answer">جواب درست به دشتی</label>
-              <textarea id="r-answer" value={answer} maxLength={1000} onChange={(e) => setAnswer(e.target.value)} />
+              <textarea id="r-answer" value={answer} maxLength={1000} dir="rtl" onChange={(e) => setAnswer(e.target.value)} />
             </>
           ) : (
-            <div className="source">
+            <>
               <div className="source-label">جواب به دشتی</div>
               <p className="dashti-text">{task.answerText}</p>
-            </div>
+            </>
           )}
+        </div>
+      )}
+
+      {saveError && (
+        <div className="alert alert-error" role="alert" style={{ marginTop: 16 }}>
+          <strong>نظرتان ثبت نشد.</strong> {saveError} دوباره امتحان کنید.
         </div>
       )}
 
       {editing ? (
         <>
-          <div className="actions">
-            <button type="button" className="btn btn-primary" disabled={!ready || busy} onClick={submitEdit}>
+          <div className="actions-stack">
+            <button type="button" className="btn btn-primary btn-block btn-lg" disabled={!ready || busy} onClick={submitEdit}>
               {busy ? "در حال ثبت…" : "ثبت اصلاح"}
             </button>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setEditing(false)}>
+            <button type="button" className="btn btn-ghost btn-block" disabled={busy} onClick={() => setEditing(false)}>
               انصراف
             </button>
           </div>
-          <div className="kbd-hint">
-            <kbd>Ctrl</kbd> + <kbd>Enter</kbd> برای ثبت
-          </div>
+          <KbdHint />
         </>
       ) : (
-        <div className="actions">
+        <div className="review-actions">
           <button type="button" className="btn btn-success" disabled={busy} onClick={() => vote("up")}>
-            👍 درسته
-          </button>
-          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => vote("down")}>
-            👎 غلطه
+            بله، درست است
           </button>
           <button type="button" className="btn btn-accent" disabled={busy} onClick={() => setEditing(true)}>
-            ✏️ درستش می‌کنم
+            درستش می‌کنم
+          </button>
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => vote("down")}>
+            نه، غلط است
           </button>
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => onAction({ kind: "pass" })}>
             مطمئن نیستم
