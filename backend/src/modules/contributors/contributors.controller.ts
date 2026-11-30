@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CONTRIBUTOR_TOKEN_HEADER } from '../../core/common/constants';
@@ -29,5 +29,14 @@ export class ContributorsController {
             contributor,
             progress: await this.contributorsService.progress(contributor.id),
         };
+    }
+
+    /** Withdraw consent. The token stops working and future exports leave this contributor out. */
+    @ApiHeader({ name: CONTRIBUTOR_TOKEN_HEADER, required: true })
+    @UseGuards(ContributorGuard)
+    @HttpCode(204)
+    @Post('me/withdraw')
+    async withdraw(@CurrentContributor() contributor: Contributor): Promise<void> {
+        await this.contributorsService.withdraw(contributor);
     }
 }

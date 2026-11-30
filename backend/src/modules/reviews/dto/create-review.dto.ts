@@ -1,24 +1,12 @@
-import { Transform } from 'class-transformer';
-import {
-    IsIn,
-    IsInt,
-    IsNotEmpty,
-    IsOptional,
-    IsString,
-    MaxLength,
-    Min,
-    ValidateIf,
-} from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min, ValidateIf } from 'class-validator';
 import {
     MAX_TEXT_LENGTH,
     REVIEW_VERDICTS,
     type ReviewVerdict,
 } from '../../../core/common/constants';
-import { normalizeText } from '../../../core/common/text';
+import { IsNotBlank } from '../../../core/common/is-not-blank.decorator';
 
-const normalize = ({ value }: { value: unknown }) =>
-    typeof value === 'string' ? normalizeText(value) : value;
-
+// Edited text arrives exactly as typed. The service stores it verbatim and normalized.
 export class CreateReviewDto {
     @IsInt()
     @Min(1)
@@ -29,17 +17,15 @@ export class CreateReviewDto {
 
     /** Corrected Dashti text. Required when verdict = edit. */
     @ValidateIf((o: CreateReviewDto) => o.verdict === 'edit' || o.editedText !== undefined)
-    @Transform(normalize)
     @IsString()
-    @IsNotEmpty()
+    @IsNotBlank()
     @MaxLength(MAX_TEXT_LENGTH)
     editedText?: string;
 
     /** Corrected Dashti answer (qa translations, verdict = edit). */
     @IsOptional()
-    @Transform(normalize)
     @IsString()
-    @IsNotEmpty()
+    @IsNotBlank()
     @MaxLength(MAX_TEXT_LENGTH)
     editedAnswerText?: string;
 }

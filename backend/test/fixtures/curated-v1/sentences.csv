@@ -1,0 +1,5 @@
+﻿id,dashti,persian,speaker_id,village,audio_file,source,verified,notes
+web-t1,جای‌نگهدار دشتی یک,در رو باز کن، مهمون اومده.,web-a1a1a1a100,shahniya,,web_collector,yes,category=daily; up=1; down=0
+web-t2-q,جای‌نگهدار دشتی پرسش,نون تازه دارید؟,web-a1a1a1a100,shahniya,,web_collector,yes,category=market; up=1; down=0
+web-t2-a,جای‌نگهدار دشتی پاسخ,آره، همین الان از تنور دراومده.,web-a1a1a1a100,shahniya,,web_collector,yes,category=market; up=1; down=0
+web-t3,جای‌نگهدار دشتی سه,من هر روز صبح نون می‌خرم.,web-d4d4d4d400,bordkhun,,web_collector,no,category=daily; up=0; down=0

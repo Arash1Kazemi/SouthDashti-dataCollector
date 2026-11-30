@@ -141,6 +141,8 @@ export class TasksService {
             .innerJoin('t.contributor', 'c')
             .where('t.contributorId <> :me')
             .andWhere('c.region = :region')
+            // Withdrawn work leaves every export, so don't spend reviewers' time on it.
+            .andWhere('c.withdrawnAt IS NULL')
             .andWhere('t.reviewCount < :max')
             .andWhere((qb) => {
                 const sub = qb

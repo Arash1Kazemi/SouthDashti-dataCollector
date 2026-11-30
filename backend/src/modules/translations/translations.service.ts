@@ -5,7 +5,9 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { NORMALIZATION_VERSION } from '../../core/common/constants';
 import { isUniqueViolation } from '../../core/common/pg-errors';
+import { normalizeText } from '../../core/common/text';
 import { Contributor } from '../contributors/entities/contributor.entity';
 import { Prompt } from '../prompts/entities/prompt.entity';
 import { CreateSkipDto } from './dto/create-skip.dto';
@@ -35,8 +37,11 @@ export class TranslationsService {
                     manager.create(Translation, {
                         promptId: prompt.id,
                         contributorId: me.id,
-                        text: dto.text,
-                        answerText: dto.answerText ?? null,
+                        text: normalizeText(dto.text),
+                        answerText: dto.answerText ? normalizeText(dto.answerText) : null,
+                        textRaw: dto.text,
+                        answerTextRaw: dto.answerText ?? null,
+                        normalizationVersion: NORMALIZATION_VERSION,
                     }),
                 );
                 await manager.increment(Prompt, { id: prompt.id }, 'translationCount', 1);

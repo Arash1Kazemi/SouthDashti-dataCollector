@@ -49,6 +49,21 @@ export class Review {
     @Column({ type: 'text', nullable: true })
     editedAnswerText: string | null;
 
+    /** `editedText` exactly as submitted. Null for rows saved before verbatim capture. */
+    @Column({ type: 'text', nullable: true })
+    editedTextRaw: string | null;
+
+    /**
+     * `editedAnswerText` exactly as submitted. On a row with a normalizationVersion, null here
+     * with a non-null editedAnswerText means the editor left the answer alone and it was
+     * copied from the original translation.
+     */
+    @Column({ type: 'text', nullable: true })
+    editedAnswerTextRaw: string | null;
+
+    @Column({ type: 'smallint', nullable: true })
+    normalizationVersion: number | null;
+
     @CreateDateColumn({ type: 'timestamptz' })
     createdAt: Date;
 }

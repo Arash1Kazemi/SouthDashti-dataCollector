@@ -43,6 +43,18 @@ export class Translation {
     @Column({ type: 'text', nullable: true })
     answerText: string | null;
 
+    /** `text` exactly as submitted. Null for rows saved before verbatim capture. */
+    @Column({ type: 'text', nullable: true })
+    textRaw: string | null;
+
+    /** `answerText` exactly as submitted. */
+    @Column({ type: 'text', nullable: true })
+    answerTextRaw: string | null;
+
+    /** NORMALIZATION_VERSION that produced `text`/`answerText` from the raw fields. Null: unknown. */
+    @Column({ type: 'smallint', nullable: true })
+    normalizationVersion: number | null;
+
     @Column({ type: 'int', default: 0 })
     reviewCount: number;
 

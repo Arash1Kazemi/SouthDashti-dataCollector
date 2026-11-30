@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { Contributor } from '../contributors/entities/contributor.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { Translation } from '../translations/entities/translation.entity';
@@ -37,7 +37,10 @@ export class ExportService {
 
         if (format === 'curated-speakers') {
             const speakers = await this.dataSource.getRepository(Contributor).find({
-                where: region ? { region: region as Contributor['region'] } : {},
+                where: {
+                    withdrawnAt: IsNull(),
+                    ...(region ? { region: region as Contributor['region'] } : {}),
+                },
                 order: { createdAt: 'ASC' },
             });
             return csv(`speakers${suffix}_${stamp}.csv`, curatedSpeakersCsv(speakers));
@@ -62,16 +65,20 @@ export class ExportService {
             .createQueryBuilder('t')
             .innerJoinAndSelect('t.prompt', 'p')
             .innerJoinAndSelect('t.contributor', 'c')
+            // Withdrawn contributors leave every export, with everything derived from their text.
+            .where('c.withdrawnAt IS NULL')
             .orderBy('t.id', 'ASC');
         if (region) {
-            qb.where('c.region = :region', { region });
+            qb.andWhere('c.region = :region', { region });
         }
         const translations = await qb.getMany();
 
         const edits = await this.dataSource
             .getRepository(Review)
             .createQueryBuilder('r')
+            .innerJoin('r.reviewer', 'reviewer')
             .where("r.verdict = 'edit'")
+            .andWhere('reviewer.withdrawnAt IS NULL')
             .orderBy('r.id', 'ASC')
             .getMany();
         const editsByTranslation = new Map<number, Review[]>();

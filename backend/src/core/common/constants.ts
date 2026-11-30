@@ -44,3 +44,26 @@ export const NICKNAME_MAX_LENGTH = 40;
 
 /** Header that carries the anonymous contributor token issued at sign-up. */
 export const CONTRIBUTOR_TOKEN_HEADER = 'x-contributor-token';
+
+/**
+ * Version of the rules in core/common/text.ts. Stored next to every verbatim submission,
+ * so the normalized column can be recomputed or audited later. Bump when the rules change.
+ */
+export const NORMALIZATION_VERSION = 1;
+
+/**
+ * Consent notices shown at sign-up. The exact Persian text of each version is stored once in
+ * the consent_notices table (see the migration that adds it). Add a new version, and a
+ * migration that inserts its text, whenever the sign-up wording changes.
+ */
+export const CONSENT_VERSIONS = ['v1'] as const;
+export type ConsentVersion = (typeof CONSENT_VERSIONS)[number];
+
+/**
+ * What each notice lets us do with the text, in the training repo's vocabulary
+ * (South-Dashti-dialect src/dashti/data.py CONSENT_SCOPES). v1 says contributions are
+ * published without a name and used to build and train an open model.
+ */
+export const CONSENT_SCOPE: Record<ConsentVersion, 'archive_only' | 'train' | 'train_publish'> = {
+    v1: 'train_publish',
+};

@@ -6,7 +6,9 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { NORMALIZATION_VERSION } from '../../core/common/constants';
 import { isUniqueViolation } from '../../core/common/pg-errors';
+import { normalizeText } from '../../core/common/text';
 import { Contributor } from '../contributors/entities/contributor.entity';
 import { Translation } from '../translations/entities/translation.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
@@ -50,16 +52,24 @@ export class ReviewsService {
                     );
                 }
 
+                const isEdit = dto.verdict === 'edit';
+                const isQaEdit = isEdit && translation.prompt.kind === 'qa';
                 const review = await manager.save(
                     manager.create(Review, {
                         translationId: translation.id,
                         reviewerId: me.id,
                         verdict: dto.verdict,
-                        editedText: dto.verdict === 'edit' ? dto.editedText : null,
-                        editedAnswerText:
-                            dto.verdict === 'edit' && translation.prompt.kind === 'qa'
-                                ? (dto.editedAnswerText ?? translation.answerText)
-                                : null,
+                        editedText: isEdit && dto.editedText ? normalizeText(dto.editedText) : null,
+                        // An answer the editor didn't send is copied from the original; its raw
+                        // field stays null, which records that the editor didn't write it.
+                        editedAnswerText: isQaEdit
+                            ? dto.editedAnswerText
+                                ? normalizeText(dto.editedAnswerText)
+                                : translation.answerText
+                            : null,
+                        editedTextRaw: isEdit ? (dto.editedText ?? null) : null,
+                        editedAnswerTextRaw: isQaEdit ? (dto.editedAnswerText ?? null) : null,
+                        normalizationVersion: isEdit ? NORMALIZATION_VERSION : null,
                     }),
                 );
 

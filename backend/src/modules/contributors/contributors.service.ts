@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { JoinDto } from './dto/join.dto';
 import { Contributor } from './entities/contributor.entity';
 
@@ -34,6 +34,7 @@ export class ContributorsService {
                 isNative: dto.isNative,
                 ageRange: dto.ageRange,
                 consentAt: new Date(),
+                consentVersion: dto.consentVersion ?? null,
             }),
         );
         return { token, contributor };
@@ -43,7 +44,15 @@ export class ContributorsService {
         if (token.length > 128) {
             return Promise.resolve(null);
         }
-        return this.contributorRepo.findOne({ where: { tokenHash: hashToken(token) } });
+        // A withdrawn contributor's token stops working.
+        return this.contributorRepo.findOne({
+            where: { tokenHash: hashToken(token), withdrawnAt: IsNull() },
+        });
+    }
+
+    /** Withdraws consent. Their texts and edits are left out of every export from now on. */
+    async withdraw(contributor: Contributor): Promise<void> {
+        await this.contributorRepo.update({ id: contributor.id }, { withdrawnAt: new Date() });
     }
 
     async progress(contributorId: string): Promise<ContributorProgress> {

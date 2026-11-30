@@ -15,3 +15,8 @@ export function normalizeText(input: string): string {
         .replace(/\s*\n\s*/g, '\n')
         .trim();
 }
+
+/** True when nothing is left once the text is normalized (only spaces, zero-width characters…). */
+export function isBlankText(input: string): boolean {
+    return normalizeText(input) === '';
+}

@@ -146,8 +146,55 @@ describe('export-format', () => {
                 region: 'bordkhun',
                 isNative: true,
                 consentAt: new Date('2026-11-02T00:00:00Z'),
+                consentVersion: 'v1',
             },
         ]);
-        expect(speakers).toContain('web-0f1e2d3c4b,,31-50,bordkhun,yes,yes,2026-11-02,');
+        expect(speakers).toContain(
+            'web-0f1e2d3c4b,,31-50,bordkhun,yes,yes,2026-11-02,train_publish,web_collector; consent_version=v1',
+        );
+    });
+
+    it('a speaker without a recorded notice gets no training scope', () => {
+        const speakers = curatedSpeakersCsv([
+            {
+                id: row().contributorId,
+                ageRange: '31-50',
+                region: 'bordkhun',
+                isNative: true,
+                consentAt: new Date('2026-11-02T00:00:00Z'),
+                consentVersion: null,
+            },
+        ]);
+        expect(speakers).toContain(
+            'web-0f1e2d3c4b,,31-50,bordkhun,yes,yes,2026-11-02,,web_collector',
+        );
+    });
+
+    it('conversation turns carry explicit roles, even with one speaker', () => {
+        const conv = curatedConversationsCsv([
+            row({ kind: 'qa', faAnswer: 'FA-A', answerText: 'D-A' }),
+        ]);
+        const lines = conv.trim().split('\r\n');
+        expect(lines[0].endsWith(',notes,role')).toBe(true);
+        expect(lines[1].startsWith('web-t7,0,web-0f1e2d3c4b,')).toBe(true);
+        expect(lines[1].endsWith(',user')).toBe(true);
+        expect(lines[2].startsWith('web-t7,1,web-0f1e2d3c4b,')).toBe(true);
+        expect(lines[2].endsWith(',assistant')).toBe(true);
+    });
+
+    it('peer edits are marked with their own source', () => {
+        const edited = row({
+            edits: [
+                {
+                    reviewId: 4,
+                    reviewerId: row().contributorId,
+                    editedText: 'E',
+                    editedAnswerText: null,
+                },
+            ],
+        });
+        expect(curatedSentencesCsv([edited])).toContain(
+            'web-t7-e4,E,FA-SOURCE,web-0f1e2d3c4b,shahniya,,web_peer_edit,no,',
+        );
     });
 });

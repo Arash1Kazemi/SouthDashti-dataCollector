@@ -1,8 +1,12 @@
 /**
  * Pure formatting for the training-data exports, kept free of Nest/TypeORM so it
  * can be unit-tested. The curated-* CSV columns match
- * South-Dashti-dialect/data/curated/{sentences,conversations,speakers}.csv.
+ * South-Dashti-dialect/data/curated/{sentences,conversations,speakers}.csv, plus an explicit
+ * `role` column on conversations. backend/test/fixtures/curated-v1/ is the shared fixture: the
+ * training repo runs its real validator and builder on the same files.
  */
+
+import { CONSENT_SCOPE, type ConsentVersion } from '../../core/common/constants';
 
 export interface ExportRow {
     translationId: number;
@@ -30,7 +34,9 @@ export interface ExportRow {
     }[];
 }
 
+/** Source values in the training repo's vocabulary: text a contributor wrote, and a reviewer's correction. */
 export const SOURCE = 'web_collector';
+export const EDIT_SOURCE = 'web_peer_edit';
 
 /** Stable, non-reversible id for a contributor in exported files. */
 export function speakerId(contributorId: string): string {
@@ -209,7 +215,7 @@ export function curatedSentencesCsv(rows: ExportRow[]): string {
                     editSpeaker,
                     row.region,
                     '',
-                    SOURCE,
+                    EDIT_SOURCE,
                     'no',
                     editNote,
                 ]);
@@ -221,7 +227,7 @@ export function curatedSentencesCsv(rows: ExportRow[]): string {
                     editSpeaker,
                     row.region,
                     '',
-                    SOURCE,
+                    EDIT_SOURCE,
                     'no',
                     editNote,
                 ]);
@@ -233,7 +239,7 @@ export function curatedSentencesCsv(rows: ExportRow[]): string {
                         editSpeaker,
                         row.region,
                         '',
-                        SOURCE,
+                        EDIT_SOURCE,
                         'no',
                         editNote,
                     ]);
@@ -256,9 +262,14 @@ const CONVERSATION_HEADER = [
     'source',
     'verified',
     'notes',
+    'role',
 ];
 
-/** curated/conversations.csv: each Q&A translation as a two-turn conversation. */
+/**
+ * curated/conversations.csv: each Q&A translation as a two-turn conversation. The same
+ * contributor wrote both turns, so `role` says which turn is the user's and which the
+ * assistant's; the builder must not merge them just because the speaker_id repeats.
+ */
 export function curatedConversationsCsv(rows: ExportRow[]): string {
     const out: CsvValue[][] = [];
     for (const row of rows.filter((r) => r.kind === 'qa')) {
@@ -278,6 +289,7 @@ export function curatedConversationsCsv(rows: ExportRow[]): string {
             SOURCE,
             verified,
             note,
+            'user',
         ]);
         out.push([
             id,
@@ -291,6 +303,7 @@ export function curatedConversationsCsv(rows: ExportRow[]): string {
             SOURCE,
             verified,
             note,
+            'assistant',
         ]);
     }
     return toCsv(CONVERSATION_HEADER, out);
@@ -314,9 +327,18 @@ export interface SpeakerRow {
     region: string;
     isNative: boolean;
     consentAt: Date;
+    consentVersion: string | null;
 }
 
-/** curated/speakers.csv. Gender is not collected. */
+/** Training scope the recorded notice supports; empty when no notice was recorded. */
+export function consentScope(version: string | null): string {
+    return version && version in CONSENT_SCOPE ? CONSENT_SCOPE[version as ConsentVersion] : '';
+}
+
+/**
+ * curated/speakers.csv. Gender is not collected. A contributor without a recorded notice
+ * version gets an empty consent_scope, which the training repo treats as "no training".
+ */
 export function curatedSpeakersCsv(speakers: SpeakerRow[]): string {
     return toCsv(
         SPEAKER_HEADER,
@@ -328,8 +350,8 @@ export function curatedSpeakersCsv(speakers: SpeakerRow[]): string {
             s.isNative ? 'yes' : 'no',
             'yes',
             s.consentAt.toISOString().slice(0, 10),
-            'text_open_model_training',
-            SOURCE,
+            consentScope(s.consentVersion),
+            s.consentVersion ? `${SOURCE}; consent_version=${s.consentVersion}` : SOURCE,
         ]),
     );
 }

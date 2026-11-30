@@ -1,10 +1,20 @@
 import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+    Equals,
+    IsBoolean,
+    IsIn,
+    IsNotEmpty,
+    IsOptional,
+    IsString,
+    MaxLength,
+} from 'class-validator';
 import {
     AGE_RANGES,
+    CONSENT_VERSIONS,
     NICKNAME_MAX_LENGTH,
     REGIONS,
     type AgeRange,
+    type ConsentVersion,
     type Region,
 } from '../../../core/common/constants';
 import { normalizeText } from '../../../core/common/text';
@@ -32,4 +42,12 @@ export class JoinDto {
     @IsBoolean()
     @Equals(true, { message: 'consent must be given' })
     consent: boolean;
+
+    /**
+     * Which notice the contributor saw. Optional so an older cached page can still sign up;
+     * those contributors get no version and stay out of training exports until mapped.
+     */
+    @IsOptional()
+    @IsIn(CONSENT_VERSIONS)
+    consentVersion?: ConsentVersion;
 }

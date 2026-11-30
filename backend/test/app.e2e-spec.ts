@@ -7,7 +7,10 @@ import { ClassSerializerInterceptor, INestApplication, ValidationPipe } from '@n
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { Review } from '../src/modules/reviews/entities/review.entity';
+import { Translation } from '../src/modules/translations/entities/translation.entity';
 
 const ADMIN_KEY = 'e2e-admin-key';
 const run = Math.random().toString(36).slice(2, 8);
@@ -16,7 +19,7 @@ describe('Dashti collector (e2e)', () => {
     let app: INestApplication;
     const http = () => request(app.getHttpServer());
 
-    async function join(region: string, isNative = true): Promise<string> {
+    async function join(region: string, isNative = true, consentVersion?: string): Promise<string> {
         const res = await http()
             .post('/api/contributors')
             .send({
@@ -25,6 +28,7 @@ describe('Dashti collector (e2e)', () => {
                 isNative,
                 ageRange: '18-30',
                 consent: true,
+                ...(consentVersion ? { consentVersion } : {}),
             })
             .expect(201);
         expect(res.body.contributor.tokenHash).toBeUndefined();
@@ -218,6 +222,92 @@ describe('Dashti collector (e2e)', () => {
             .set('x-admin-key', ADMIN_KEY)
             .expect(200);
         expect(flagged.body.some((p: { id: number }) => p.id === next.body.promptId)).toBe(true);
+    });
+
+    it('keeps verbatim text and consent versions, and withdrawal empties the exports', async () => {
+        const as = (token: string) => ({ 'x-contributor-token': token });
+        const admin = { 'x-admin-key': ADMIN_KEY };
+        const db = app.get(DataSource);
+
+        await http()
+            .post('/api/contributors')
+            .send({
+                nickname: 'x',
+                region: 'shahniya',
+                isNative: true,
+                ageRange: '18-30',
+                consent: true,
+                consentVersion: 'v9',
+            })
+            .expect(400);
+
+        const author = await join('bordkhun', true, 'v1');
+        const reviewer = await join('bordkhun', true, 'v1');
+        const legacy = await join('bordkhun');
+
+        // Arabic yeh/kaf, a zero-width space and extra spaces: the raw column keeps them all.
+        const ch = (...codes: number[]) => String.fromCharCode(...codes);
+        // Arabic yeh + kaf, Persian yeh + kaf, zero-width space.
+        const [arYeKaf, faYeKaf, zwsp] = [ch(0x64a, 0x643), ch(0x6cc, 0x6a9), ch(0x200b)];
+        const raw = `  ${arYeKaf}  RAW-${run}${zwsp} `;
+        const st = await http().get('/api/tasks/next?type=statement').set(as(author)).expect(200);
+        const tr = await http()
+            .post('/api/translations')
+            .set(as(author))
+            .send({ promptId: st.body.promptId, text: raw })
+            .expect(201);
+        const stored = await db.getRepository(Translation).findOneByOrFail({ id: tr.body.id });
+        expect(stored.textRaw).toBe(raw);
+        expect(stored.text).toBe(`${faYeKaf} RAW-${run}`);
+        expect(stored.normalizationVersion).toBe(1);
+
+        // Blank after normalization is still rejected.
+        const st2 = await http().get('/api/tasks/next?type=statement').set(as(author)).expect(200);
+        await http()
+            .post('/api/translations')
+            .set(as(author))
+            .send({ promptId: st2.body.promptId, text: ` ${zwsp} ` })
+            .expect(400);
+
+        const editRaw = `EDIT  ${run} `;
+        const rv = await http()
+            .post('/api/reviews')
+            .set(as(reviewer))
+            .send({ translationId: tr.body.id, verdict: 'edit', editedText: editRaw })
+            .expect(201);
+        const review = await db.getRepository(Review).findOneByOrFail({ id: rv.body.id });
+        expect(review.editedTextRaw).toBe(editRaw);
+        expect(review.editedText).toBe(`EDIT ${run}`);
+
+        const speakersCsv = async () =>
+            (
+                await http()
+                    .get('/api/admin/export?format=curated-speakers&region=bordkhun')
+                    .set(admin)
+                    .expect(200)
+            ).text;
+        const me = await http().get('/api/contributors/me').set(as(author)).expect(200);
+        expect(me.body.contributor.consentVersion).toBe('v1');
+        const legacyMe = await http().get('/api/contributors/me').set(as(legacy)).expect(200);
+        expect(legacyMe.body.contributor.consentVersion).toBeNull();
+        const authorSpeaker = `web-${(me.body.contributor.id as string).replace(/-/g, '').slice(0, 10)}`;
+        const legacySpeaker = `web-${(legacyMe.body.contributor.id as string).replace(/-/g, '').slice(0, 10)}`;
+        let speakers = await speakersCsv();
+        expect(speakers).toMatch(new RegExp(`${authorSpeaker},.*,train_publish,`));
+        expect(speakers).toMatch(new RegExp(`${legacySpeaker},.*,yes,yes,[0-9-]+,,`));
+
+        const pairsText = async () =>
+            (await http().get('/api/admin/export?format=pairs').set(admin).expect(200)).text;
+        expect(await pairsText()).toContain(`"id":"t${tr.body.id}-e${rv.body.id}"`);
+
+        // Withdrawal: the token stops working and the text and its edit leave every export.
+        await http().post('/api/contributors/me/withdraw').set(as(author)).expect(204);
+        await http().get('/api/contributors/me').set(as(author)).expect(401);
+        const pairs = await pairsText();
+        expect(pairs).not.toContain(`"id":"t${tr.body.id}"`);
+        expect(pairs).not.toContain(`"id":"t${tr.body.id}-e`);
+        speakers = await speakersCsv();
+        expect(speakers).not.toContain(authorSpeaker);
     });
 
     it('serves public stats', async () => {
