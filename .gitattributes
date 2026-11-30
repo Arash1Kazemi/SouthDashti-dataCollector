@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.woff2 binary
+# Exporter fixtures are compared byte for byte (CRLF + BOM, like the curated CSVs).
+backend/test/fixtures/**/*.csv -text
