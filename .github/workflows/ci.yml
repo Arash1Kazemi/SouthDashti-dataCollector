@@ -88,9 +88,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - name: Validate compose file
-        run: cp .env.example .env && docker compose config --quiet
-      - name: Build images
+      # Exactly what a new user does after cloning: copy .env.example, one `up`.
+      - name: Start the stack from .env.example
         run: |
-          docker build -t dashti-api:ci ./backend
-          docker build -t dashti-web:ci ./frontend
+          cp .env.example .env
+          mkdir -p backups && sudo chown 999:999 backups
+          docker compose config --quiet
+          docker compose --profile https config --quiet
+          docker compose up -d --build --wait --wait-timeout 300
+      - name: Check site, API and seeded data
+        run: |
+          curl -fsS http://127.0.0.1:8080/ -o /dev/null
+          curl -fsS http://127.0.0.1:8080/api/health
+          curl -fsS http://127.0.0.1:8080/api/stats | grep -q '"statement":[1-9]'
+          docker compose logs migrate
+      - name: Logs on failure
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 80

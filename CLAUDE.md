@@ -28,6 +28,7 @@ Site where Dashti speakers translate Persian sentences into Dashti and review ea
 - Admin exports (`/admin` or `/api/admin/export`): `pairs`/`chat` JSONL and `curated-*` CSVs matching `South-Dashti-dialect/data/curated/`.
 - After backend changes run `npm run lint:check && npm test` and the e2e test against a throwaway DB (`DB_NAME=dashti_test npm run test:e2e`).
 - Local dev: Postgres on 5433, API on 4100 (4000 is in a Windows reserved port range here), site on 3000.
+- Docker: `cp .env.example .env` + `docker compose up -d --build` sets up everything; a one-shot `migrate` service runs migrations + seed before the API starts. Optional `--profile https` adds Caddy with automatic TLS.
 - Deploy: push to `main` → `.github/workflows/deploy.yml` → vm-mini (Docker, images built in CI). Runbook: `docs/DEPLOY.md`.
 
 ## Hard constraints

@@ -6,7 +6,7 @@ is too heavy for the shared server. Nothing is built on vm-mini and the server n
 
 | | |
 |---|---|
-| Domain | `dashti.auraapps.org` (placeholder: pick the real one) |
+| Domain | `dashti-datacollector.auraapps.org` |
 | Host port | `4161` (`APP_PORT`; check it's still free first) |
 | App folder | `/var/www/dashti-collector` (`.env` + `docker-compose.yml` only) |
 | Backups | `/var/www/dashti-collector-backups` (`BACKUP_DIR`) |
@@ -54,7 +54,7 @@ nginx (`zz-` keeps pose-ai-backend the default site). Run this `tee` once only; 
 sudo tee /etc/nginx/sites-available/zz-dashti-collector >/dev/null <<'EOF'
 server {
     listen 80;
-    server_name dashti.auraapps.org;
+    server_name dashti-datacollector.auraapps.org;
     client_max_body_size 2m;
     location / {
         proxy_pass http://127.0.0.1:4161;
@@ -70,10 +70,10 @@ EOF
 sudo ln -s /etc/nginx/sites-available/zz-dashti-collector /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx
 ```
 
-DNS: Cloudflare A record `dashti` → `82.25.174.93`, **DNS only** (grey cloud). Then:
+DNS: Cloudflare A record `dashti-datacollector` → `82.25.174.93`, **DNS only** (grey cloud). Then:
 
 ```bash
-sudo certbot --nginx -d dashti.auraapps.org
+sudo certbot --nginx -d dashti-datacollector.auraapps.org
 ```
 
 **Laptop**: a deploy key for this repo:
@@ -90,8 +90,11 @@ Add the `.pub` to `~/.ssh/authorized_keys` on the server. GitHub repo secrets:
 ## Deploys
 
 Push to `main`. `deploy.yml` runs CI, then: build images → upload → `docker load` → start db and
-db-backup → **back up** → migrate → seed (adds only new prompts) → `up -d --wait` → `/api/health`.
-A failed step stops the deploy and the running containers stay as they were before the restart.
+db-backup → **back up** → `up -d --wait` → `/api/health`. During `up`, the one-shot `migrate` service
+runs migrations and the seed (adds only new prompts); the API is only replaced if it succeeds.
+
+> Another server without CI? The stack also runs from a plain clone with
+> `docker compose up -d --build` (see README, "Run it with Docker only"), with optional Caddy HTTPS.
 
 ## Backups and restore
 
