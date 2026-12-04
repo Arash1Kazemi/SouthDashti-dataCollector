@@ -1,0 +1,20 @@
+# Read automatically by `docker compose` when it sits next to docker-compose.yml, i.e. in
+# a git clone. It adds the build sections, so `docker compose up -d --build` builds both
+# images from this source instead of pulling them. A server that runs the ready images
+# has only docker-compose.yml and .env, so this file is never there.
+
+services:
+  api:
+    build:
+      context: ./backend
+
+  migrate:
+    build:
+      context: ./backend
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # The /api rewrite target is baked into the site at build time.
+        API_INTERNAL_URL: http://api:3000

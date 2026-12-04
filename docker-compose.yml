@@ -1,16 +1,18 @@
 # Whole stack: Postgres, a one-shot migrate job, the Nest API, the Next.js site,
 # daily DB backups, and (opt-in) Caddy for HTTPS. Nothing but Docker is needed.
 #
-# Any machine:  cp .env.example .env   (then edit it)
-#               docker compose up -d --build
-#   The migrate job creates/updates the schema and loads new sentences before the API
-#   starts, on every `up`. Site: http://localhost:${APP_PORT}
+# Two ways to run it (README.md, "Run on a server"):
+#   Ready images:  only this file + .env on the server, then
+#                  docker compose pull && docker compose up -d
+#                  CI publishes ghcr.io/<GHCR_OWNER>/dashti-api and dashti-web on every
+#                  push to main.
+#   From source:   git clone, then docker compose up -d --build
+#                  (docker-compose.override.yml, next to this file, adds the build sections).
 #
-# Server with its own domain and no reverse proxy yet (Caddy gets the TLS certificate):
-#               set DOMAIN in .env, then  docker compose --profile https up -d --build
-#
-# vm-mini: images are built in CI and loaded with `docker load`, nginx on the host
-# proxies to APP_PORT. See docs/DEPLOY.md.
+# The migrate job creates/updates the schema and loads new sentences before the API
+# starts, on every `up`. Site: http://localhost:${APP_PORT}
+# With a domain and no reverse proxy on the server: set DOMAIN in .env and add
+# `--profile https` to the `up` command (Caddy gets the TLS certificate).
 
 # Log size limit for every container, so logs can't fill the disk.
 x-logging: &default-logging
@@ -41,9 +43,7 @@ services:
     logging: *default-logging
 
   api:
-    build:
-      context: ./backend
-    image: dashti-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -74,9 +74,7 @@ services:
   # Runs once per `up` and exits: pending migrations, then the seed (adds only new
   # prompts from backend/data/sentences.json). The API starts only if this succeeds.
   migrate:
-    build:
-      context: ./backend
-    image: dashti-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-api:${IMAGE_TAG:-latest}
     restart: "no"
     command: ["sh", "-c", "npm run migration:run:prod && node dist/seed.js"]
     environment:
@@ -94,11 +92,7 @@ services:
     logging: *default-logging
 
   web:
-    build:
-      context: ./frontend
-      args:
-        API_INTERNAL_URL: http://api:3000
-    image: dashti-web:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       # Loopback by default: public traffic comes through nginx or Caddy (TLS).

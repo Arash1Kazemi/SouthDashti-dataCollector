@@ -1,7 +1,10 @@
 name: CD - Deploy
 
-# Push to main -> full CI -> build images HERE (not on the small shared server)
-# -> ship them with docker save/load -> back up the DB -> `up` (its migrate job migrates and seeds).
+# Push to main -> full CI, then two independent jobs:
+#   images: publish ghcr.io/<owner>/dashti-api and dashti-web (:latest and :<commit sha>),
+#           which any server can pull (README.md, "Run on a server").
+#   deploy: build images HERE (not on the small shared server) -> ship them with
+#           docker save/load -> back up the DB -> `up` (its migrate job migrates and seeds).
 #
 # Server: vm-mini. App folder /var/www/dashti-collector holds only .env (secrets,
 # never touched by deploys) and docker-compose.yml (copied each deploy).
@@ -16,6 +19,39 @@ on:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: images
+      cancel-in-progress: false
+    env:
+      TAG: ${{ github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        run: |
+          # Image names must be lower case.
+          PREFIX="ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          # The label links the package to this repo on GitHub.
+          SOURCE="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          docker build --label "$SOURCE" -t "$PREFIX/dashti-api:$TAG" -t "$PREFIX/dashti-api:latest" ./backend
+          docker build --label "$SOURCE" --build-arg API_INTERNAL_URL=http://api:3000 \
+            -t "$PREFIX/dashti-web:$TAG" -t "$PREFIX/dashti-web:latest" ./frontend
+          for img in dashti-api dashti-web; do
+            docker push "$PREFIX/$img:$TAG"
+            docker push "$PREFIX/$img:latest"
+          done
 
   deploy:
     needs: ci
@@ -64,9 +100,12 @@ jobs:
 
           gunzip -c "/tmp/dashti-images-$TAG.tar.gz" | docker load
           rm -f "/tmp/dashti-images-$TAG.tar.gz"
-          # compose runs :latest; the sha tags stay around for rollbacks.
-          docker tag "dashti-api:$TAG" dashti-api:latest
-          docker tag "dashti-web:$TAG" dashti-web:latest
+          # compose runs ghcr.io/<GHCR_OWNER>/<image>:latest (the name only; nothing is
+          # pulled here). The sha tags stay around for rollbacks.
+          OWNER="$(grep -E '^GHCR_OWNER=' .env | cut -d= -f2 | tr -d "'\" " || true)"
+          OWNER="${OWNER:-arash1kazemi}"
+          docker tag "dashti-api:$TAG" "ghcr.io/$OWNER/dashti-api:latest"
+          docker tag "dashti-web:$TAG" "ghcr.io/$OWNER/dashti-web:latest"
 
           docker compose up -d --no-build --wait db db-backup
           # Contributor data is precious: snapshot before any schema change.
