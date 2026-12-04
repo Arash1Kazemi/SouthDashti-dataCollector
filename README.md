@@ -7,9 +7,9 @@ Q&A pairs, and review each other's work. The data trains a Dashti language model
 ```
 backend/    NestJS 11 + TypeORM + PostgreSQL API      → /api/*,  docs at /api/docs
 frontend/   Next.js 16 site (Persian, RTL, mobile)     → proxies /api/* to the API
-docker-compose.yml   db + api + web + daily db-backup
-.github/workflows/   ci.yml (checks) and deploy.yml (vm-mini)
-docs/DEPLOY.md       server setup, deploys, backups, restore, rollback
+docker-compose.yml            db + migrate + api + web + daily db-backup (ready images)
+docker-compose.override.yml   build sections, used automatically in a git clone
+.github/workflows/            ci.yml (checks), deploy.yml (publishes images, deploys vm-mini)
 ```
 
 ## How it works
@@ -50,42 +50,95 @@ cd frontend && npm install && npm run dev
 
 Admin page: http://localhost:3000/admin with the `ADMIN_API_KEY` from `backend/.env`.
 
-### Run it with Docker only (any machine or server)
+## Run on a server
 
-Needs only Docker with Compose v2 and git: no Node, no Postgres on the host.
+Needs only Docker with Compose v2 on a Linux server: no Node and no Postgres on the host. Pick
+one of the two ways below. Both run the same stack: Postgres, a one-shot `migrate` job (creates
+the schema and loads the sentence bank), the API, the site and a daily database backup.
+
+### Way 1: ready images (recommended, no code on the server)
+
+The server gets only `docker-compose.yml` and `.env`. The images are pulled from
+`ghcr.io/arash1kazemi/dashti-api` and `dashti-web`, which CI publishes on every push to `main`.
 
 ```bash
-git clone https://github.com/alibakhsha/llm-project.git && cd llm-project
+mkdir -p ~/dashti && cd ~/dashti
+```
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Arash1Kazemi/SouthDashti-dataCollector/main/docker-compose.yml
+```
+```bash
+curl -fsSL -o .env https://raw.githubusercontent.com/Arash1Kazemi/SouthDashti-dataCollector/main/.env.example
+```
+
+Fill in `.env` (see [Settings](#settings) below), then:
+
+```bash
+mkdir -p backups && sudo chown 999:999 backups
+```
+```bash
+docker compose pull && docker compose up -d --wait
+```
+
+**Update** to the newest version (data is kept; the migrate job applies new migrations and adds
+new sentences):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Arash1Kazemi/SouthDashti-dataCollector/main/docker-compose.yml && docker compose pull && docker compose up -d --wait
+```
+
+**Roll back**: set `IMAGE_TAG` in `.env` to an older commit's full sha (from the repo's commit
+list on GitHub), then `docker compose pull && docker compose up -d --wait`.
+
+### Way 2: clone and build on the server
+
+The server builds both images from the source: slower, and the site's `next build` needs a fair
+amount of RAM, so a very small server may struggle.
+
+```bash
+git clone https://github.com/Arash1Kazemi/SouthDashti-dataCollector.git && cd SouthDashti-dataCollector
 ```
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env`: set `DB_PASSWORD` and `ADMIN_API_KEY` (`openssl rand -hex 32`), and pick `APP_PORT`. Then:
+Fill in `.env` (see [Settings](#settings) below), then:
 
 ```bash
-docker compose up -d --build
+mkdir -p backups && sudo chown 999:999 backups
 ```
-
-That builds both images, starts Postgres, runs the one-shot `migrate` job (creates the schema and
-loads the sentence bank), then starts the API, the site and the daily backup job. Open
-`http://localhost:<APP_PORT>`; the admin page is `/admin` with your `ADMIN_API_KEY`.
-
-To update later: `git pull` and the same `docker compose up -d --build`. The migrate job applies new
-migrations and adds new sentences; existing data is kept.
-
-**Public server with a domain** and no nginx on it: point the domain's DNS A record at the server,
-set `DOMAIN` in `.env`, open ports 80 and 443, then:
-
 ```bash
-docker compose --profile https up -d --build
+docker compose up -d --build --wait
 ```
 
-Caddy gets a Let's Encrypt certificate and serves the site over HTTPS. On a server that already has
-nginx (like vm-mini), skip the profile and proxy the domain to `127.0.0.1:<APP_PORT>`
-(see [docs/DEPLOY.md](docs/DEPLOY.md)).
+`docker-compose.override.yml` in the clone adds the build sections, so `--build` builds from this
+source. **Update**: `git pull && docker compose up -d --build --wait`.
 
-Useful commands:
+### Settings
+
+In `.env`, set at least:
+
+| Variable | What to put |
+|---|---|
+| `DB_PASSWORD` | `openssl rand -hex 24`. Never change it after the first start: the database keeps the first one. |
+| `ADMIN_API_KEY` | `openssl rand -hex 32`. The key for the `/admin` page. |
+| `APP_PORT` | A free port on the server, e.g. `8080`. The site listens on `127.0.0.1:<APP_PORT>`. |
+
+Leave `BACKUP_DIR=./backups` (the folder created above) or point it at a folder outside the app
+folder. Wrap values containing `$` in single quotes.
+
+### Make it public
+
+- **Server already runs nginx (or another proxy):** proxy your domain to `127.0.0.1:<APP_PORT>`
+  and add HTTPS there (e.g. certbot).
+- **Nothing on ports 80/443 yet:** point the domain's DNS A record at the server, set `DOMAIN` in
+  `.env`, open ports 80 and 443, and add `--profile https` to the `up` command, e.g.
+  `docker compose --profile https up -d --wait`. Caddy gets a Let's Encrypt certificate and serves
+  the site over HTTPS.
+
+Then open the site; the admin page is `/admin` with your `ADMIN_API_KEY`.
+
+### Useful commands
 
 ```bash
 docker compose ps
@@ -97,9 +150,8 @@ docker compose logs -f api
 docker compose exec -T db-backup /backup.sh
 ```
 
-Backups land in `BACKUP_DIR` (default `./backups`). On Linux, create it owned by uid 999 first
-(`mkdir -p backups && sudo chown 999:999 backups`). Never run `docker compose down -v`: `-v` deletes
-the database volume.
+Backups land in `BACKUP_DIR` (daily, weekly and monthly folders). **Never run
+`docker compose down -v`**: `-v` deletes the database volume with all contributions.
 
 ## Tests
 
