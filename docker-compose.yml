@@ -4,7 +4,7 @@
 # Two ways to run it (README.md, "Run on a server"):
 #   Ready images:  only this file + .env on the server, then
 #                  docker compose pull && docker compose up -d
-#                  CI publishes ghcr.io/<GHCR_OWNER>/dashti-api and dashti-web on every
+#                  CI publishes ghcr.io/<GHCR_OWNER>/dashti-datacollector-api and dashti-datacollector-web on every
 #                  push to main.
 #   From source:   git clone, then docker compose up -d --build
 #                  (docker-compose.override.yml, next to this file, adds the build sections).
@@ -43,7 +43,7 @@ services:
     logging: *default-logging
 
   api:
-    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-datacollector-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -74,7 +74,7 @@ services:
   # Runs once per `up` and exits: pending migrations, then the seed (adds only new
   # prompts from backend/data/sentences.json). The API starts only if this succeeds.
   migrate:
-    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-datacollector-api:${IMAGE_TAG:-latest}
     restart: "no"
     command: ["sh", "-c", "npm run migration:run:prod && node dist/seed.js"]
     environment:
@@ -92,7 +92,7 @@ services:
     logging: *default-logging
 
   web:
-    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-web:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-arash1kazemi}/dashti-datacollector-web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       # Loopback by default: public traffic comes through nginx or Caddy (TLS).

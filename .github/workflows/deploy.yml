@@ -1,7 +1,7 @@
 name: CD - Deploy
 
 # Push to main -> full CI, then two independent jobs:
-#   images: publish ghcr.io/<owner>/dashti-api and dashti-web (:latest and :<commit sha>),
+#   images: publish ghcr.io/<owner>/dashti-datacollector-api and dashti-datacollector-web (:latest and :<commit sha>),
 #           which any server can pull (README.md, "Run on a server").
 #   deploy: build images HERE (not on the small shared server) -> ship them with
 #           docker save/load -> back up the DB -> `up` (its migrate job migrates and seeds).
@@ -45,10 +45,10 @@ jobs:
           PREFIX="ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           # The label links the package to this repo on GitHub.
           SOURCE="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
-          docker build --label "$SOURCE" -t "$PREFIX/dashti-api:$TAG" -t "$PREFIX/dashti-api:latest" ./backend
+          docker build --label "$SOURCE" -t "$PREFIX/dashti-datacollector-api:$TAG" -t "$PREFIX/dashti-datacollector-api:latest" ./backend
           docker build --label "$SOURCE" --build-arg API_INTERNAL_URL=http://api:3000 \
-            -t "$PREFIX/dashti-web:$TAG" -t "$PREFIX/dashti-web:latest" ./frontend
-          for img in dashti-api dashti-web; do
+            -t "$PREFIX/dashti-datacollector-web:$TAG" -t "$PREFIX/dashti-datacollector-web:latest" ./frontend
+          for img in dashti-datacollector-api dashti-datacollector-web; do
             docker push "$PREFIX/$img:$TAG"
             docker push "$PREFIX/$img:latest"
           done
@@ -70,9 +70,9 @@ jobs:
 
       - name: Build images
         run: |
-          docker build -t "dashti-api:$TAG" ./backend
-          docker build -t "dashti-web:$TAG" ./frontend
-          docker save "dashti-api:$TAG" "dashti-web:$TAG" | gzip > images.tar.gz
+          docker build -t "dashti-datacollector-api:$TAG" ./backend
+          docker build -t "dashti-datacollector-web:$TAG" ./frontend
+          docker save "dashti-datacollector-api:$TAG" "dashti-datacollector-web:$TAG" | gzip > images.tar.gz
           ls -lh images.tar.gz
 
       - name: Load SSH key and server fingerprint
@@ -104,8 +104,8 @@ jobs:
           # pulled here). The sha tags stay around for rollbacks.
           OWNER="$(grep -E '^GHCR_OWNER=' .env | cut -d= -f2 | tr -d "'\" " || true)"
           OWNER="${OWNER:-arash1kazemi}"
-          docker tag "dashti-api:$TAG" "ghcr.io/$OWNER/dashti-api:latest"
-          docker tag "dashti-web:$TAG" "ghcr.io/$OWNER/dashti-web:latest"
+          docker tag "dashti-datacollector-api:$TAG" "ghcr.io/$OWNER/dashti-datacollector-api:latest"
+          docker tag "dashti-datacollector-web:$TAG" "ghcr.io/$OWNER/dashti-datacollector-web:latest"
 
           docker compose up -d --no-build --wait db db-backup
           # Contributor data is precious: snapshot before any schema change.
@@ -120,7 +120,7 @@ jobs:
           curl -fsS "http://127.0.0.1:$PORT/api/health"; echo
 
           # Keep the 3 newest image tags of each kind.
-          for img in dashti-api dashti-web; do
+          for img in dashti-datacollector-api dashti-datacollector-web; do
             docker images "$img" --format '{{.Tag}} {{.CreatedAt}}' | grep -v '^latest ' | sort -k2 -r \
               | tail -n +4 | awk '{print $1}' | xargs -r -I{} docker rmi "$img:{}" || true
           done

@@ -59,7 +59,7 @@ the schema and loads the sentence bank), the API, the site and a daily database 
 ### Way 1: ready images (recommended, no code on the server)
 
 The server gets only `docker-compose.yml` and `.env`. The images are pulled from
-`ghcr.io/arash1kazemi/dashti-api` and `dashti-web`, which CI publishes on every push to `main`.
+`ghcr.io/arash1kazemi/dashti-datacollector-api` and `dashti-datacollector-web`, which CI publishes on every push to `main`.
 
 ```bash
 mkdir -p ~/dashti && cd ~/dashti
