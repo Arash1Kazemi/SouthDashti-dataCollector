@@ -2,5 +2,8 @@ node_modules/
 .env
 .env.local
 .DS_Store
-.claude/launch.json
+.claude/
 backups/
+docs/
+AGENTS.md
+CLAUDE.md
