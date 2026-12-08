@@ -272,6 +272,11 @@ export function Contribute() {
         <span className="spacer" />
         <span className="pill">{faNum(progress.translations)} جمله</span>
         {me.isNative && <span className="pill">{faNum(progress.reviews)} بررسی</span>}
+        {view.name === "task" && contributed && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={openChooser}>
+            نوع کار
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -332,14 +337,6 @@ export function Contribute() {
       )}
 
       <Withdraw onWithdrawn={signOut} />
-
-      {view.name === "task" && contributed && (
-        <div className="row" style={{ marginTop: 16 }}>
-          <button type="button" className="btn btn-link" onClick={openChooser}>
-            انتخاب نوع کار
-          </button>
-        </div>
-      )}
     </>
   );
 }
@@ -447,12 +444,14 @@ function Saved({
       <button type="button" className="btn btn-primary btn-block btn-lg" onClick={onNext}>
         {isTranslation ? "نوشتن جملهٔ بعدی" : "بررسی بعدی"}
       </button>
-      <Link href="/" className="btn btn-ghost btn-block">
-        پایان برای امروز
-      </Link>
-      <button type="button" className="btn btn-link" onClick={onChoose}>
-        انتخاب نوع کار
-      </button>
+      <div className="review-actions" style={{ marginTop: 10 }}>
+        <button type="button" className="btn btn-ghost" onClick={onChoose}>
+          انتخاب نوع کار
+        </button>
+        <Link href="/" className="btn btn-ghost">
+          پایان برای امروز
+        </Link>
+      </div>
     </section>
   );
 }
