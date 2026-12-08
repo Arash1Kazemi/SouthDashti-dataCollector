@@ -15,9 +15,9 @@ export function ProjectStats() {
         aria-controls="project-stats"
         onClick={() => setOpen((o) => !o)}
       >
-        {open ? "بستن آمار پروژه ▴" : "آمار پروژه و فعال‌ترین‌ها ▾"}
+        {open ? "بستن آمار پروژه" : "آمار پروژه"}
       </button>
-      <div id="project-stats" style={{ marginTop: open ? "var(--gap)" : 0 }}>
+      <div id="project-stats" style={{ marginTop: open ? 16 : 0 }}>
         {open && <StatsPanel />}
       </div>
     </div>
