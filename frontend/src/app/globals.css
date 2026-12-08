@@ -776,3 +776,78 @@ kbd {
 .table-wrap {
   overflow-x: auto;
 }
+
+/* ---------- phones ---------- */
+/* Tighter sizes so the sentence, the box and the submit button fit above an open keyboard.
+   Touch targets stay at least 44px; typed text stays above 16px (smaller makes iOS zoom). */
+@media (max-width: 639px) {
+  body {
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  main {
+    padding: 12px 0 32px;
+  }
+  .container {
+    padding: 0 12px;
+  }
+  .site-header .container {
+    min-height: 48px;
+  }
+  .brand {
+    font-size: 1rem;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  .nav a {
+    min-height: 44px;
+    padding-block: 4px;
+    font-size: 0.95rem;
+  }
+  .card {
+    padding: 14px;
+  }
+  .me-bar {
+    margin-bottom: 8px;
+  }
+  .task-title {
+    font-size: 1.05rem;
+    margin-bottom: 8px;
+  }
+  .prompt {
+    font-size: 19px;
+    line-height: 1.7;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+  .prompt-sm {
+    font-size: 1.05rem;
+  }
+  .source-text,
+  .dashti-text {
+    font-size: 1.1rem;
+  }
+  textarea {
+    min-height: 92px;
+    font-size: 1.1rem;
+    line-height: 1.8;
+    padding: 8px 12px;
+  }
+  .btn {
+    min-height: 44px;
+    padding: 6px 16px;
+  }
+  .btn-lg {
+    padding: 8px 20px;
+    font-size: 1rem;
+  }
+  .actions-stack,
+  .review-actions {
+    gap: 8px;
+    margin-top: 12px;
+  }
+}
