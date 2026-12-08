@@ -76,17 +76,43 @@ function SaveError({ message }: { message: string | null }) {
   );
 }
 
+/** Below this visible height we take it that the phone keyboard is open. */
+const KEYBOARD_OPEN_BELOW = 600;
+/** How long after the tap the keyboard may still be opening (and the browser scrolling). */
+const KEYBOARD_SETTLE_MS = 1200;
+
 /**
- * When the phone keyboard opens, scroll the box's block (its Persian sentence on top) to the
- * top of what is left of the screen, so the sentence, the box and the submit button below it
- * are in view together. Waits for the keyboard; does nothing on tall screens.
+ * Phone keyboard: when it opens, scroll so the task's question sits at the top of what is
+ * left of the screen, with the Persian sentence, the box and the submit button below it,
+ * wherever the page was scrolled. For a later box (a Q&A answer) its own block goes on top.
+ *
+ * The keyboard takes a moment to open and the browser scrolls the box into view on its own
+ * meanwhile, so this follows the visual viewport's resizes (plus a few timed checks for
+ * browsers that resize late) until the keyboard has settled. Tall screens are left alone.
  */
 function revealBlock(e: React.FocusEvent<HTMLTextAreaElement>) {
-  const block = e.currentTarget.closest(".block");
-  window.setTimeout(() => {
-    const visible = window.visualViewport?.height ?? window.innerHeight;
-    if (block && visible < 560) block.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, 350);
+  const box = e.currentTarget;
+  const card = box.closest(".task");
+  const block = box.closest(".block");
+  const target = card && block && card.querySelector(".block") !== block ? block : (card ?? block);
+  if (!target) return;
+  const viewport = window.visualViewport;
+
+  const reveal = () => {
+    if (document.activeElement !== box) return;
+    const visible = viewport?.height ?? window.innerHeight;
+    if (visible < KEYBOARD_OPEN_BELOW) target.scrollIntoView({ block: "start" });
+  };
+  const timers = [250, 500, 800, KEYBOARD_SETTLE_MS].map((ms) => window.setTimeout(reveal, ms));
+  viewport?.addEventListener("resize", reveal);
+
+  const stop = () => {
+    viewport?.removeEventListener("resize", reveal);
+    timers.forEach((t) => window.clearTimeout(t));
+  };
+  // Stop following once the keyboard has settled, so the person can scroll freely.
+  window.setTimeout(stop, KEYBOARD_SETTLE_MS + 50);
+  box.addEventListener("blur", stop, { once: true });
 }
 
 function KbdHint() {
