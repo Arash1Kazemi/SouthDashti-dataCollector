@@ -150,7 +150,9 @@ docker compose logs -f api
 docker compose exec -T db-backup /backup.sh
 ```
 
-Backups land in `BACKUP_DIR` (daily, weekly and monthly folders). **Never run
+Backups land in `BACKUP_DIR` (daily, weekly and monthly folders). Every `up` also dumps the
+database into `BACKUP_DIR/pre-deploy/` before migrations run (kept 30 days); if that dump fails,
+the migration and the new API don't start. **Never run
 `docker compose down -v`**: `-v` deletes the database volume with all contributions.
 
 ## Tests

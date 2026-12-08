@@ -71,6 +71,39 @@ services:
       - dashti-network
     logging: *default-logging
 
+  # Runs once per `up`, before `migrate`: a full dump into BACKUP_DIR/pre-deploy, kept 30 days
+  # apart from the daily rotation. If it fails, neither migrate nor a new API starts, so no
+  # schema change ever runs without a fresh backup; an already running API keeps running.
+  pre-migrate-backup:
+    image: prodrigestivill/postgres-backup-local:16
+    restart: "no"
+    # The backup user owns BACKUP_DIR on the server (uid 999).
+    user: "999:999"
+    # The image refuses a BACKUP_DIR that doesn't exist yet, so create the subfolder first.
+    command: ["sh", "-c", "mkdir -p \"$$BACKUP_DIR\" && exec /backup.sh"]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_EXTRA_OPTS: "-Z6 --no-owner"
+      BACKUP_DIR: /backups/pre-deploy
+      BACKUP_KEEP_MINS: 43200
+      BACKUP_KEEP_DAYS: 30
+      BACKUP_KEEP_WEEKS: 5
+      BACKUP_KEEP_MONTHS: 2
+    volumes:
+      - ${BACKUP_DIR:?set BACKUP_DIR in .env}:/backups
+    # The image's own health check expects its cron server, which a one-shot run doesn't start.
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - dashti-network
+    logging: *default-logging
+
   # Runs once per `up` and exits: pending migrations, then the seed (adds only new
   # prompts from backend/data/sentences.json). The API starts only if this succeeds.
   migrate:
@@ -87,6 +120,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      pre-migrate-backup:
+        condition: service_completed_successfully
     networks:
       - dashti-network
     logging: *default-logging
