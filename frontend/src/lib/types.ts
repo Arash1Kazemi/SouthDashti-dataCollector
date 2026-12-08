@@ -1,6 +1,6 @@
 // Mirrors the API's response shapes (backend/src/modules/*).
 
-export type Region = "shahniya" | "bordkhun" | "khormuj" | "kaki" | "dashti" | "other";
+export type Region = "shahniya" | "bordkhun" | "khormuj" | "kaki" | "dayyer" | "other";
 export type TaskType = "statement" | "qa" | "review";
 
 export interface Contributor {

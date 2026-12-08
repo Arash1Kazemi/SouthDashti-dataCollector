@@ -9,7 +9,7 @@
  * are never mixed into the western set by accident. `dashti` = Dashti in general,
  * no single village given.
  */
-export const REGIONS = ['shahniya', 'bordkhun', 'khormuj', 'kaki', 'dashti', 'other'] as const;
+export const REGIONS = ['shahniya', 'bordkhun', 'khormuj', 'kaki', 'dayyer', 'other'] as const;
 export type Region = (typeof REGIONS)[number];
 
 /** statement: one Persian sentence. qa: a Persian question + answer, both translated. */

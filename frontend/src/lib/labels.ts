@@ -5,7 +5,7 @@ export const REGION_LABELS: Record<Region, string> = {
   bordkhun: "بردخون",
   khormuj: "خورموج",
   kaki: "کاکی",
-  dashti: "دشتی",
+  dayyer: "دیر",
   other: "جای دیگه",
 };
 

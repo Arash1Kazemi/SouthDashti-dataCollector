@@ -67,19 +67,31 @@ describe('Dashti collector (e2e)', () => {
             .expect(400);
     });
 
-    it('accepts general Dashti as a region and ignores the age an old page still sends', async () => {
+    it('accepts Dayyer as a region and ignores the age an old page still sends', async () => {
         const res = await http()
             .post('/api/contributors')
             .send({
                 nickname: `e2e-old-page-${run}`,
-                region: 'dashti',
+                region: 'dayyer',
                 isNative: true,
                 ageRange: '18-30',
                 consent: true,
             })
             .expect(201);
-        expect(res.body.contributor.region).toBe('dashti');
+        expect(res.body.contributor.region).toBe('dayyer');
         expect(res.body.contributor.ageRange).toBeUndefined();
+    });
+
+    it('no longer accepts general Dashti as a region', async () => {
+        await http()
+            .post('/api/contributors')
+            .send({
+                nickname: `e2e-dashti-${run}`,
+                region: 'dashti',
+                isNative: true,
+                consent: true,
+            })
+            .expect(400);
     });
 
     it('requires a contributor token for tasks', async () => {

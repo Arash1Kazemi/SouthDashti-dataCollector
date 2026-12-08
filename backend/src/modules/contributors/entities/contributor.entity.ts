@@ -18,7 +18,7 @@ import { ConsentNotice } from './consent-notice.entity';
 @Entity('contributors')
 @Check(
     'CHK_contributors_region',
-    `"region" IN ('shahniya', 'bordkhun', 'khormuj', 'kaki', 'dashti', 'other')`,
+    `"region" IN ('shahniya', 'bordkhun', 'khormuj', 'kaki', 'dayyer', 'other')`,
 )
 export class Contributor {
     @PrimaryGeneratedColumn('uuid')
