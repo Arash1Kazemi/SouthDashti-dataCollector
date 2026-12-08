@@ -1,15 +1,22 @@
 name: CD - Deploy
 
-# Push to main -> full CI, then two independent jobs:
-#   images: publish ghcr.io/<owner>/dashti-datacollector-api and dashti-datacollector-web (:latest and :<commit sha>),
-#           which any server can pull (README.md, "Run on a server").
-#   deploy: build images HERE (not on the small shared server) -> ship them with
-#           docker save/load -> back up the DB -> `up` (its migrate job migrates and seeds).
+# Push to main -> full CI -> images -> deploy. The server updates itself; nobody runs
+# commands there after a push.
+#   images: build and push ghcr.io/<owner>/dashti-datacollector-api and -web, tagged with
+#           the commit.
+#   deploy: over SSH to the server: send docker-compose.yml, then scripts/deploy.sh pulls
+#           the commit's images and runs `up` (a fresh DB dump, migrations and seed, then
+#           the new API and site). If the new version isn't healthy it rolls back to the
+#           one that ran before and this run fails (GitHub emails you).
+#           After a good deploy, `latest` moves to this commit, so a manual
+#           `docker compose pull && up` on any server gets the last good version.
 #
-# Server: vm-mini. App folder /var/www/dashti-collector holds only .env (secrets,
-# never touched by deploys) and docker-compose.yml (copied each deploy).
-# Required GitHub secrets: SERVER_HOST, SERVER_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS.
-# See docs/DEPLOY.md.
+# Repo settings -> Secrets and variables -> Actions:
+#   secrets   SSH_PRIVATE_KEY  the CI key; its .pub is in the deploy user's authorized_keys
+#             SSH_KNOWN_HOSTS  "<ip> ssh-ed25519 AAAA...", from the server's
+#                              /etc/ssh/ssh_host_ed25519_key.pub (never ssh-keyscan)
+#             SERVER_HOST, SERVER_USER
+#   variables APP_DIR          stack folder on the server, /var/www/dashti-collector
 
 on:
   push:
@@ -45,87 +52,69 @@ jobs:
           PREFIX="ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           # The label links the package to this repo on GitHub.
           SOURCE="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
-          docker build --label "$SOURCE" -t "$PREFIX/dashti-datacollector-api:$TAG" -t "$PREFIX/dashti-datacollector-api:latest" ./backend
+          docker build --label "$SOURCE" -t "$PREFIX/dashti-datacollector-api:$TAG" ./backend
           docker build --label "$SOURCE" --build-arg API_INTERNAL_URL=http://api:3000 \
-            -t "$PREFIX/dashti-datacollector-web:$TAG" -t "$PREFIX/dashti-datacollector-web:latest" ./frontend
+            -t "$PREFIX/dashti-datacollector-web:$TAG" ./frontend
+          # Only the commit tag here; `latest` moves after a good deploy.
           for img in dashti-datacollector-api dashti-datacollector-web; do
             docker push "$PREFIX/$img:$TAG"
-            docker push "$PREFIX/$img:latest"
           done
 
   deploy:
-    needs: ci
-    # Off unless the repo variable DEPLOY_TO_SERVER is "true" and the secrets above are set.
-    # The current server updates by pulling the images instead (README.md, "Run on a server").
-    if: vars.DEPLOY_TO_SERVER == 'true'
+    needs: images
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    # One deploy at a time; a newer push waits instead of cancelling a deploy halfway.
     concurrency:
       group: deploy
       cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write # to move `latest` after a good deploy
     env:
       SERVER: ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}
-      APP_DIR: /var/www/dashti-collector
-      TAG: ${{ github.sha }}
+      APP_DIR: ${{ vars.APP_DIR }}
+      IMAGE_TAG: ${{ github.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
-      - name: Build images
-        run: |
-          docker build -t "dashti-datacollector-api:$TAG" ./backend
-          docker build -t "dashti-datacollector-web:$TAG" ./frontend
-          docker save "dashti-datacollector-api:$TAG" "dashti-datacollector-web:$TAG" | gzip > images.tar.gz
-          ls -lh images.tar.gz
 
       - name: Load SSH key and server fingerprint
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
+          test -n "$SSH_PRIVATE_KEY" || { echo "Set the SSH_PRIVATE_KEY secret (see the top of this file)"; exit 1; }
+          test -n "$APP_DIR" || { echo "Set the APP_DIR repository variable"; exit 1; }
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Upload images and compose file
+      - name: Send the compose file (the server has no code, only this and .env)
         run: |
-          ssh "$SERVER" "test -f $APP_DIR/.env || { echo 'FATAL: $APP_DIR/.env missing (see docs/DEPLOY.md)'; exit 1; }"
-          scp images.tar.gz "$SERVER:/tmp/dashti-images-$TAG.tar.gz"
+          ssh -o ConnectTimeout=20 "$SERVER" "test -f '$APP_DIR/.env'" || { echo "No $APP_DIR/.env on the server"; exit 1; }
           scp docker-compose.yml "$SERVER:$APP_DIR/docker-compose.yml"
 
-      - name: Back up, migrate, seed, restart
+      - name: Deploy (rolls back by itself if the new version isn't healthy)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh "$SERVER" "bash -s $APP_DIR $TAG" <<'REMOTE'
-          set -euo pipefail
-          APP_DIR="$1"; TAG="$2"
-          cd "$APP_DIR"
+          # This run's short-lived token lets the server pull; it is removed again after,
+          # so no registry password stays on the server.
+          printf '%s' "$TOKEN" | ssh "$SERVER" "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
+          status=0
+          # IMAGE_SOURCE is the label the images job puts on both images.
+          ssh "$SERVER" "cd '$APP_DIR' && IMAGE_TAG='$IMAGE_TAG' IMAGE_SOURCE='https://github.com/${{ github.repository }}' bash -s" < scripts/deploy.sh || status=$?
+          ssh "$SERVER" "docker logout ghcr.io" || true
+          exit $status
 
-          gunzip -c "/tmp/dashti-images-$TAG.tar.gz" | docker load
-          rm -f "/tmp/dashti-images-$TAG.tar.gz"
-          # compose runs ghcr.io/<GHCR_OWNER>/<image>:latest (the name only; nothing is
-          # pulled here). The sha tags stay around for rollbacks.
-          OWNER="$(grep -E '^GHCR_OWNER=' .env | cut -d= -f2 | tr -d "'\" " || true)"
-          OWNER="${OWNER:-arash1kazemi}"
-          docker tag "dashti-datacollector-api:$TAG" "ghcr.io/$OWNER/dashti-datacollector-api:latest"
-          docker tag "dashti-datacollector-web:$TAG" "ghcr.io/$OWNER/dashti-datacollector-web:latest"
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-          docker compose up -d --no-build --wait db db-backup
-          # Contributor data is precious: snapshot before any schema change.
-          docker compose exec -T db-backup /backup.sh < /dev/null
-          # The one-shot `migrate` service runs migrations + seed; the API only
-          # starts if it succeeds, so a failed migration leaves the old API running.
-          docker compose up -d --no-build --wait --wait-timeout 300 --remove-orphans
-          docker compose logs migrate | tail -n 5
-          docker compose ps
-
-          PORT="$(grep -E '^APP_PORT=' .env | cut -d= -f2 | tr -d "'\" ")"
-          curl -fsS "http://127.0.0.1:$PORT/api/health"; echo
-
-          # Keep the 3 newest image tags of each kind.
+      - name: Mark this version as the last good one (latest)
+        run: |
+          PREFIX="ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           for img in dashti-datacollector-api dashti-datacollector-web; do
-            docker images "$img" --format '{{.Tag}} {{.CreatedAt}}' | grep -v '^latest ' | sort -k2 -r \
-              | tail -n +4 | awk '{print $1}' | xargs -r -I{} docker rmi "$img:{}" || true
+            docker buildx imagetools create -t "$PREFIX/$img:latest" "$PREFIX/$img:$IMAGE_TAG"
           done
-          echo "DEPLOY OK - serving $TAG"
-          REMOTE

@@ -80,8 +80,14 @@ mkdir -p backups && sudo chown 999:999 backups
 docker compose pull && docker compose up -d --wait
 ```
 
-**Update** to the newest version (data is kept; the migrate job applies new migrations and adds
-new sentences):
+**Automatic updates**: the production server updates itself on every push to `main`. After the
+checks and images, the `deploy` job in `.github/workflows/deploy.yml` sends `docker-compose.yml`
+and runs `scripts/deploy.sh` there over SSH. If the new version isn't healthy, it rolls back to the
+one before and the run fails. `latest` moves only after a good deploy. It needs the secrets and
+the variable listed at the top of `deploy.yml`.
+
+**Update by hand** (any other server; data is kept, the migrate job applies new migrations and
+adds new sentences):
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/Arash1Kazemi/SouthDashti-dataCollector/main/docker-compose.yml && docker compose pull && docker compose up -d --wait
