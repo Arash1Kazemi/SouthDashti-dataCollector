@@ -155,7 +155,7 @@ main {
   padding-block: var(--section) calc(var(--section) * 1.5);
 }
 
-/* ---------- header / footer ---------- */
+/* ---------- header ---------- */
 .site-header {
   background: var(--surface);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -231,14 +231,6 @@ main {
   .nav a {
     padding-inline: 10px;
   }
-}
-
-.site-footer {
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  padding-block: 20px;
-  text-align: center;
 }
 
 /* ---------- building blocks ---------- */

@@ -37,11 +37,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <main>
           <div className="container">{children}</div>
         </main>
-        <footer className="site-footer">
-          <div className="container">
-            پروژهٔ دانشجویی دانشگاه خلیج فارس، بوشهر · برای حفظ زبون دشتی
-          </div>
-        </footer>
       </body>
     </html>
   );
