@@ -55,6 +55,9 @@ jobs:
 
   deploy:
     needs: ci
+    # Off unless the repo variable DEPLOY_TO_SERVER is "true" and the secrets above are set.
+    # The current server updates by pulling the images instead (README.md, "Run on a server").
+    if: vars.DEPLOY_TO_SERVER == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
