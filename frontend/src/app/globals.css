@@ -29,13 +29,13 @@
   --text-sm: clamp(0.9375rem, 0.9148rem + 0.1136vw, 1rem); /* 15 -> 16 */
   --text-body: clamp(1.0625rem, 1.017rem + 0.2273vw, 1.125rem); /* 17 -> 18 */
   --text-lg: clamp(1.125rem, 1.0341rem + 0.4545vw, 1.25rem); /* 18 -> 20 */
-  --text-prompt: clamp(1.25rem, 1.0682rem + 0.9091vw, 1.5rem); /* 20 -> 24 */
+  --text-prompt: clamp(1.125rem, 0.8977rem + 1.1364vw, 1.5rem); /* 18 -> 24 */
   --text-h1: clamp(1.5rem, 1.2273rem + 1.3636vw, 2.25rem); /* 24 -> 36 */
   --text-h2: clamp(1.1875rem, 1.1307rem + 0.2841vw, 1.375rem); /* 19 -> 22 */
 
   /* Space scale. */
   --gutter: clamp(14px, 11.27px + 0.8523vw, 20px);
-  --card-pad: clamp(16px, 9.45px + 2.0455vw, 28px);
+  --card-pad: clamp(14px, 6.36px + 2.3864vw, 28px);
   --gap: clamp(12px, 9.82px + 0.6818vw, 16px);
   --section: clamp(20px, 14.55px + 1.7045vw, 32px);
 
@@ -341,8 +341,13 @@ main {
   border-color: var(--accent);
 }
 .btn-lg {
-  min-height: 52px;
+  min-height: var(--tap);
   font-size: var(--text-lg);
+}
+@media (min-width: 560px) {
+  .btn-lg {
+    min-height: 52px;
+  }
 }
 .btn-block {
   width: 100%;
@@ -407,14 +412,21 @@ textarea:focus {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 textarea {
-  /* Grows with the text where supported; a 4-line start everywhere. */
+  /* Grows with the text where supported; starts at 3 lines on phones, 4 on wider screens. */
   field-sizing: content;
-  min-height: 9.5em; /* older browsers without the lh unit */
-  min-height: calc(4lh + 24px);
+  min-height: 7.5em; /* older browsers without the lh unit */
+  min-height: calc(3lh + 20px);
   max-height: 60dvh;
   resize: vertical;
-  font-size: var(--text-lg);
-  line-height: 1.9;
+  font-size: var(--text-body);
+  line-height: 1.8;
+}
+@media (min-width: 560px) {
+  textarea {
+    min-height: 9.5em;
+    min-height: calc(4lh + 24px);
+    font-size: var(--text-lg);
+  }
 }
 .field + .field {
   margin-top: 22px;
@@ -736,9 +748,9 @@ table.board th {
   scroll-margin-top: 68px;
 }
 .task-title {
-  font-size: var(--text-lg);
+  font-size: var(--text-body);
   font-weight: 700;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .prompt {
   font-size: var(--text-prompt);
@@ -747,8 +759,8 @@ table.board th {
   background: var(--surface-2);
   border-inline-start: 4px solid var(--accent);
   border-radius: var(--radius-sm);
-  padding: 10px 16px;
-  margin: 0 0 16px;
+  padding: 8px 14px;
+  margin: 0 0 12px;
 }
 .prompt-sm {
   font-size: var(--text-lg);
@@ -756,8 +768,8 @@ table.board th {
 }
 .actions-stack {
   display: grid;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 12px;
 }
 /* Wider screens: «ثبت» and «جملهٔ دیگر» side by side, «ثبت» wider. */
 @media (min-width: 560px) {
@@ -979,8 +991,5 @@ kbd {
   textarea {
     min-height: 7.5em;
     min-height: calc(3lh + 20px);
-  }
-  .actions-stack {
-    margin-top: 12px;
   }
 }

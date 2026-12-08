@@ -78,17 +78,18 @@ function SaveError({ message }: { message: string | null }) {
 
 /** Below this visible height we take it that the phone keyboard is open. */
 const KEYBOARD_OPEN_BELOW = 600;
-/** How long after the tap the keyboard may still be opening (and the browser scrolling). */
-const KEYBOARD_SETTLE_MS = 1200;
+/** Longest time the question is held in place after the tap (some keyboards open slowly). */
+const KEYBOARD_HOLD_MS = 4000;
 
 /**
  * Phone keyboard: when it opens, scroll so the task's question sits at the top of what is
  * left of the screen, with the Persian sentence, the box and the submit button below it,
  * wherever the page was scrolled. For a later box (a Q&A answer) its own block goes on top.
  *
- * The keyboard takes a moment to open and the browser scrolls the box into view on its own
- * meanwhile, so this follows the visual viewport's resizes (plus a few timed checks for
- * browsers that resize late) until the keyboard has settled. Tall screens are left alone.
+ * While the keyboard opens, the browser scrolls the box into view on its own, sometimes
+ * more than a second after the tap. So the question is held in place on every resize or
+ * scroll the person didn't make, until they drag the page, start typing, leave the box,
+ * or KEYBOARD_HOLD_MS passes. Tall screens (no keyboard) are left alone.
  */
 function revealBlock(e: React.FocusEvent<HTMLTextAreaElement>) {
   const box = e.currentTarget;
@@ -103,16 +104,26 @@ function revealBlock(e: React.FocusEvent<HTMLTextAreaElement>) {
     const visible = viewport?.height ?? window.innerHeight;
     if (visible < KEYBOARD_OPEN_BELOW) target.scrollIntoView({ block: "start" });
   };
-  const timers = [250, 500, 800, KEYBOARD_SETTLE_MS].map((ms) => window.setTimeout(reveal, ms));
+  const timers = [100, 300, 600, 1000, 1500, 2500].map((ms) => window.setTimeout(reveal, ms));
   viewport?.addEventListener("resize", reveal);
+  viewport?.addEventListener("scroll", reveal);
+  window.addEventListener("scroll", reveal, { passive: true });
 
   const stop = () => {
     viewport?.removeEventListener("resize", reveal);
+    viewport?.removeEventListener("scroll", reveal);
+    window.removeEventListener("scroll", reveal);
     timers.forEach((t) => window.clearTimeout(t));
+    window.clearTimeout(cap);
+    document.removeEventListener("touchmove", stop);
+    box.removeEventListener("input", stop);
+    box.removeEventListener("blur", stop);
   };
-  // Stop following once the keyboard has settled, so the person can scroll freely.
-  window.setTimeout(stop, KEYBOARD_SETTLE_MS + 50);
-  box.addEventListener("blur", stop, { once: true });
+  const cap = window.setTimeout(stop, KEYBOARD_HOLD_MS);
+  // The person takes over: they drag the page, or type (then the browser follows the caret).
+  document.addEventListener("touchmove", stop, { passive: true });
+  box.addEventListener("input", stop);
+  box.addEventListener("blur", stop);
 }
 
 function KbdHint() {
