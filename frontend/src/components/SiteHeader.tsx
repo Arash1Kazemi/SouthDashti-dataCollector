@@ -18,7 +18,7 @@ export function SiteHeader() {
           <span className="brand-mark" aria-hidden>
             د
           </span>
-          زبون دشتی
+          <span className="brand-name">زبون دشتی</span>
         </Link>
         <nav className="nav" aria-label="منوی اصلی">
           {LINKS.map((l) => (

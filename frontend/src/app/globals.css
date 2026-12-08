@@ -127,6 +127,9 @@ main {
   justify-content: space-between;
   gap: 12px;
   min-height: 60px;
+  /* Safety net for very large system text: the nav drops to a second row instead of
+     widening the page. */
+  flex-wrap: wrap;
 }
 .brand {
   display: flex;
@@ -136,6 +139,22 @@ main {
   font-size: 1.1rem;
   color: var(--text);
   text-decoration: none;
+  white-space: nowrap;
+}
+/* Small phones: logo mark only, so the brand and the three nav links fit on one row.
+   The name stays in the link for screen readers. */
+@media (max-width: 379px) {
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .nav a {
+    padding: 10px 10px;
+  }
 }
 .brand-mark {
   width: 32px;
@@ -538,6 +557,8 @@ table.board th {
 }
 .me-bar .who {
   font-weight: 700;
+  /* A 40-character nickname with no spaces must not widen the page. */
+  overflow-wrap: anywhere;
 }
 .pill {
   display: inline-flex;
@@ -573,6 +594,8 @@ table.board th {
   line-height: 1.8;
   margin: 0;
   color: var(--primary-strong);
+  /* Contributor text: a long unbroken string wraps instead of widening the card. */
+  overflow-wrap: anywhere;
 }
 .block + .block {
   margin-top: 20px;
