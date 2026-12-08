@@ -10,7 +10,7 @@ export default function Home() {
           یک جملهٔ فارسی می‌بینید و آن را همان‌طور که در خانه به دشتی می‌گویید می‌نویسید. با این
           جمله‌ها یک هوش مصنوعی باز می‌سازیم که دشتی بفهمد و دشتی جواب بدهد.
         </p>
-        <Link href="/contribute" className="btn btn-primary btn-lg btn-hero">
+        <Link href="/contribute" className="btn btn-primary btn-block">
           شروع نوشتن
         </Link>
       </section>
