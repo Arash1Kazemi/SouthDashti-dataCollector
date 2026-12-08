@@ -1,18 +1,12 @@
-import type { AgeRange, Region } from "./types";
+import type { Region } from "./types";
 
 export const REGION_LABELS: Record<Region, string> = {
   shahniya: "شهنیا",
   bordkhun: "بردخون",
   khormuj: "خورموج",
   kaki: "کاکی",
+  dashti: "دشتی",
   other: "جای دیگه",
-};
-
-export const AGE_LABELS: Record<AgeRange, string> = {
-  under18: "زیر ۱۸",
-  "18-30": "۱۸ تا ۳۰",
-  "31-50": "۳۱ تا ۵۰",
-  "51+": "بالای ۵۰",
 };
 
 export const CATEGORY_LABELS: Record<string, string> = {

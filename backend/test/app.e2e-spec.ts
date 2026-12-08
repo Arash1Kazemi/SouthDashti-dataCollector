@@ -26,7 +26,6 @@ describe('Dashti collector (e2e)', () => {
                 nickname: `e2e-${region}-${run}`,
                 region,
                 isNative,
-                ageRange: '18-30',
                 consent: true,
                 ...(consentVersion ? { consentVersion } : {}),
             })
@@ -57,7 +56,7 @@ describe('Dashti collector (e2e)', () => {
     });
 
     it('rejects sign-up without consent or with an unknown region', async () => {
-        const base = { nickname: 'x', region: 'shahniya', isNative: true, ageRange: '18-30' };
+        const base = { nickname: 'x', region: 'shahniya', isNative: true };
         await http()
             .post('/api/contributors')
             .send({ ...base, consent: false })
@@ -66,6 +65,21 @@ describe('Dashti collector (e2e)', () => {
             .post('/api/contributors')
             .send({ ...base, region: 'tehran', consent: true })
             .expect(400);
+    });
+
+    it('accepts general Dashti as a region and ignores the age an old page still sends', async () => {
+        const res = await http()
+            .post('/api/contributors')
+            .send({
+                nickname: `e2e-old-page-${run}`,
+                region: 'dashti',
+                isNative: true,
+                ageRange: '18-30',
+                consent: true,
+            })
+            .expect(201);
+        expect(res.body.contributor.region).toBe('dashti');
+        expect(res.body.contributor.ageRange).toBeUndefined();
     });
 
     it('requires a contributor token for tasks', async () => {
@@ -235,7 +249,6 @@ describe('Dashti collector (e2e)', () => {
                 nickname: 'x',
                 region: 'shahniya',
                 isNative: true,
-                ageRange: '18-30',
                 consent: true,
                 consentVersion: 'v9',
             })

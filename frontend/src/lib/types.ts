@@ -1,7 +1,6 @@
 // Mirrors the API's response shapes (backend/src/modules/*).
 
-export type Region = "shahniya" | "bordkhun" | "khormuj" | "kaki" | "other";
-export type AgeRange = "under18" | "18-30" | "31-50" | "51+";
+export type Region = "shahniya" | "bordkhun" | "khormuj" | "kaki" | "dashti" | "other";
 export type TaskType = "statement" | "qa" | "review";
 
 export interface Contributor {
@@ -9,7 +8,6 @@ export interface Contributor {
   nickname: string;
   region: Region;
   isNative: boolean;
-  ageRange: AgeRange;
   consentAt: string;
   createdAt: string;
 }

@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { errorMessage, post, tokenStore } from "@/lib/api";
 import { joinDraft } from "@/lib/draft";
-import { AGE_LABELS, REGION_LABELS } from "@/lib/labels";
-import type { AgeRange, Contributor, Region } from "@/lib/types";
+import { REGION_LABELS } from "@/lib/labels";
+import type { Contributor, Region } from "@/lib/types";
 
 interface Props {
   onJoined: (contributor: Contributor) => void;
@@ -17,23 +17,21 @@ interface Props {
  */
 const CONSENT_VERSION = "v1";
 
-type Field = "nickname" | "region" | "native" | "age" | "consent";
+type Field = "nickname" | "region" | "native" | "consent";
 
 // What to tell the contributor when a field is missing, in form order.
 const MISSING: Record<Field, string> = {
   nickname: "یک نام مستعار بنویسید؛ مثلاً یک لقب یا اسم کوچک ساختگی.",
   region: "منطقه‌ای را انتخاب کنید که دشتی را آنجا یاد گرفته‌اید.",
   native: "بگویید دشتی زبان مادری‌تان است یا نه.",
-  age: "بازهٔ سنی‌تان را انتخاب کنید.",
   consent: "برای ثبت جمله‌ها باید با انتشار بی‌نام آن‌ها موافقت کنید.",
 };
-const ORDER: Field[] = ["nickname", "region", "native", "age", "consent"];
+const ORDER: Field[] = ["nickname", "region", "native", "consent"];
 // The control to focus when a field is missing (for radio groups, the first option).
 const FOCUS_ID: Record<Field, string> = {
   nickname: "nickname",
   region: "region",
   native: "native-0",
-  age: "age-0",
   consent: "consent",
 };
 
@@ -44,7 +42,6 @@ export function JoinForm({ onJoined }: Props) {
   const [nickname, setNickname] = useState(initial?.nickname ?? "");
   const [region, setRegion] = useState<Region | "">((initial?.region as Region) ?? "");
   const [isNative, setIsNative] = useState<boolean | null>(initial?.isNative ?? null);
-  const [ageRange, setAgeRange] = useState<AgeRange | "">((initial?.ageRange as AgeRange) ?? "");
   const [consent, setConsent] = useState(initial?.consent ?? false);
   const [missing, setMissing] = useState<Set<Field>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -52,14 +49,13 @@ export function JoinForm({ onJoined }: Props) {
 
   // Keep answers if the person leaves (guide, home) and comes back.
   useEffect(() => {
-    joinDraft.set({ nickname, region, isNative, ageRange, consent });
-  }, [nickname, region, isNative, ageRange, consent]);
+    joinDraft.set({ nickname, region, isNative, consent });
+  }, [nickname, region, isNative, consent]);
 
   const filled: Record<Field, boolean> = {
     nickname: nickname.trim() !== "",
     region: region !== "",
     native: isNative !== null,
-    age: ageRange !== "",
     consent,
   };
 
@@ -89,7 +85,6 @@ export function JoinForm({ onJoined }: Props) {
         nickname: nickname.trim(),
         region,
         isNative,
-        ageRange,
         consent,
         consentVersion: CONSENT_VERSION,
       });
@@ -190,27 +185,6 @@ export function JoinForm({ onJoined }: Props) {
           />
         </div>
         {err("native")}
-      </fieldset>
-
-      <fieldset className="field" aria-describedby={describedBy("age")}>
-        <legend className="label">بازهٔ سنی</legend>
-        <div className="choices">
-          {(Object.keys(AGE_LABELS) as AgeRange[]).map((a, i) => (
-            <Choice
-              key={a}
-              id={`age-${i}`}
-              name="age"
-              checked={ageRange === a}
-              onChange={() => {
-                setAgeRange(a);
-                answered("age");
-              }}
-              label={AGE_LABELS[a]}
-            />
-          ))}
-        </div>
-        {ageRange === "under18" && <div className="hint">اگر زیر ۱۸ سال دارید، با اجازهٔ پدر یا مادرتان شرکت کنید.</div>}
-        {err("age")}
       </fieldset>
 
       <div className="field">

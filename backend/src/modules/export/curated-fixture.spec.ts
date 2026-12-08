@@ -23,7 +23,6 @@ const NO_NOTICE = 'd4d4d4d4-0000-4000-8000-000000000004'; // joined before notic
 const speakers: SpeakerRow[] = [
     {
         id: AUTHOR,
-        ageRange: '51+',
         region: 'shahniya',
         isNative: true,
         consentAt: new Date('2026-11-20T08:00:00Z'),
@@ -31,7 +30,6 @@ const speakers: SpeakerRow[] = [
     },
     {
         id: REVIEWER,
-        ageRange: '31-50',
         region: 'shahniya',
         isNative: true,
         consentAt: new Date('2026-11-20T09:00:00Z'),
@@ -39,7 +37,6 @@ const speakers: SpeakerRow[] = [
     },
     {
         id: NO_NOTICE,
-        ageRange: '31-50',
         region: 'bordkhun',
         isNative: true,
         consentAt: new Date('2026-11-10T09:00:00Z'),
@@ -64,7 +61,6 @@ function row(
         createdAt: new Date('2026-11-21T10:00:00Z'),
         region: 'shahniya',
         isNative: true,
-        ageRange: '51+',
         consentAt: new Date('2026-11-20T08:00:00Z'),
         edits: [],
         ...r,
@@ -99,7 +95,6 @@ const rows: ExportRow[] = [
         translationId: 3,
         contributorId: NO_NOTICE,
         region: 'bordkhun',
-        ageRange: '31-50',
         faText: 'من هر روز صبح نون می‌خرم.',
         text: 'جای‌نگهدار دشتی سه',
     }),

@@ -6,13 +6,11 @@
 /**
  * Where a contributor's Dashti comes from. The current dataset is western Dashti
  * (Shahniya, Bord Khun); other codes exist so other varieties stay separable and
- * are never mixed into the western set by accident.
+ * are never mixed into the western set by accident. `dashti` = Dashti in general,
+ * no single village given.
  */
-export const REGIONS = ['shahniya', 'bordkhun', 'khormuj', 'kaki', 'other'] as const;
+export const REGIONS = ['shahniya', 'bordkhun', 'khormuj', 'kaki', 'dashti', 'other'] as const;
 export type Region = (typeof REGIONS)[number];
-
-export const AGE_RANGES = ['under18', '18-30', '31-50', '51+'] as const;
-export type AgeRange = (typeof AGE_RANGES)[number];
 
 /** statement: one Persian sentence. qa: a Persian question + answer, both translated. */
 export const PROMPT_KINDS = ['statement', 'qa'] as const;

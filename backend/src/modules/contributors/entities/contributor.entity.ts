@@ -8,19 +8,18 @@ import {
     ManyToOne,
     PrimaryGeneratedColumn,
 } from 'typeorm';
-import type { AgeRange, Region } from '../../../core/common/constants';
+import type { Region } from '../../../core/common/constants';
 import { ConsentNotice } from './consent-notice.entity';
 
 /**
  * An anonymous contributor. No real names or contact details, by design:
- * nickname, region, native-speaker flag, age range and what they consented to, and when.
+ * nickname, region, native-speaker flag and what they consented to, and when.
  */
 @Entity('contributors')
 @Check(
     'CHK_contributors_region',
-    `"region" IN ('shahniya', 'bordkhun', 'khormuj', 'kaki', 'other')`,
+    `"region" IN ('shahniya', 'bordkhun', 'khormuj', 'kaki', 'dashti', 'other')`,
 )
-@Check('CHK_contributors_ageRange', `"ageRange" IN ('under18', '18-30', '31-50', '51+')`)
 export class Contributor {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -38,9 +37,6 @@ export class Contributor {
 
     @Column({ type: 'boolean' })
     isNative: boolean;
-
-    @Column({ type: 'varchar', length: 16 })
-    ageRange: AgeRange;
 
     @Column({ type: 'timestamptz' })
     consentAt: Date;

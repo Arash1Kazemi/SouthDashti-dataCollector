@@ -9,11 +9,9 @@ import {
     MaxLength,
 } from 'class-validator';
 import {
-    AGE_RANGES,
     CONSENT_VERSIONS,
     NICKNAME_MAX_LENGTH,
     REGIONS,
-    type AgeRange,
     type ConsentVersion,
     type Region,
 } from '../../../core/common/constants';
@@ -35,8 +33,9 @@ export class JoinDto {
     @IsBoolean()
     isNative: boolean;
 
-    @IsIn(AGE_RANGES)
-    ageRange: AgeRange;
+    /** No longer collected. Older cached sign-up pages still send it, so it's accepted and dropped. */
+    @IsOptional()
+    ageRange?: unknown;
 
     /** Must be true: the contributor agreed their translations may be used to train an open model. */
     @IsBoolean()

@@ -28,7 +28,6 @@ function row(overrides: Partial<ExportRow> = {}): ExportRow {
         contributorId: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0',
         region: 'shahniya',
         isNative: true,
-        ageRange: '18-30',
         consentAt: new Date('2026-11-01T09:00:00Z'),
         edits: [],
         ...overrides,
@@ -142,7 +141,6 @@ describe('export-format', () => {
         const speakers = curatedSpeakersCsv([
             {
                 id: row().contributorId,
-                ageRange: '31-50',
                 region: 'bordkhun',
                 isNative: true,
                 consentAt: new Date('2026-11-02T00:00:00Z'),
@@ -150,7 +148,7 @@ describe('export-format', () => {
             },
         ]);
         expect(speakers).toContain(
-            'web-0f1e2d3c4b,,31-50,bordkhun,yes,yes,2026-11-02,train_publish,web_collector; consent_version=v1',
+            'web-0f1e2d3c4b,,,bordkhun,yes,yes,2026-11-02,train_publish,web_collector; consent_version=v1',
         );
     });
 
@@ -158,16 +156,13 @@ describe('export-format', () => {
         const speakers = curatedSpeakersCsv([
             {
                 id: row().contributorId,
-                ageRange: '31-50',
                 region: 'bordkhun',
                 isNative: true,
                 consentAt: new Date('2026-11-02T00:00:00Z'),
                 consentVersion: null,
             },
         ]);
-        expect(speakers).toContain(
-            'web-0f1e2d3c4b,,31-50,bordkhun,yes,yes,2026-11-02,,web_collector',
-        );
+        expect(speakers).toContain('web-0f1e2d3c4b,,,bordkhun,yes,yes,2026-11-02,,web_collector');
     });
 
     it('conversation turns carry explicit roles, even with one speaker', () => {

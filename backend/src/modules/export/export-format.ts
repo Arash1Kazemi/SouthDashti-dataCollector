@@ -24,7 +24,6 @@ export interface ExportRow {
     contributorId: string;
     region: string;
     isNative: boolean;
-    ageRange: string;
     consentAt: Date;
     edits: {
         reviewId: number;
@@ -71,7 +70,6 @@ function meta(row: ExportRow) {
         category: row.category,
         region: row.region,
         native: row.isNative,
-        age_range: row.ageRange,
         speaker_id: speakerId(row.contributorId),
         up: row.upVotes,
         down: row.downVotes,
@@ -323,7 +321,6 @@ const SPEAKER_HEADER = [
 
 export interface SpeakerRow {
     id: string;
-    ageRange: string;
     region: string;
     isNative: boolean;
     consentAt: Date;
@@ -336,7 +333,8 @@ export function consentScope(version: string | null): string {
 }
 
 /**
- * curated/speakers.csv. Gender is not collected. A contributor without a recorded notice
+ * curated/speakers.csv. Gender and age are not collected; their columns stay empty so the
+ * file keeps the training repo's layout. A contributor without a recorded notice
  * version gets an empty consent_scope, which the training repo treats as "no training".
  */
 export function curatedSpeakersCsv(speakers: SpeakerRow[]): string {
@@ -345,7 +343,7 @@ export function curatedSpeakersCsv(speakers: SpeakerRow[]): string {
         speakers.map((s) => [
             speakerId(s.id),
             '',
-            s.ageRange,
+            '',
             s.region,
             s.isNative ? 'yes' : 'no',
             'yes',

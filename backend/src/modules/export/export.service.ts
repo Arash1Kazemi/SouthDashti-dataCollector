@@ -104,7 +104,6 @@ export class ExportService {
             contributorId: t.contributorId,
             region: t.contributor.region,
             isNative: t.contributor.isNative,
-            ageRange: t.contributor.ageRange,
             consentAt: t.contributor.consentAt,
             edits: (editsByTranslation.get(t.id) ?? []).map((e) => ({
                 reviewId: e.id,

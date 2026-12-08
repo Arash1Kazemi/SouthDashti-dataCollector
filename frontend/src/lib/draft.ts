@@ -44,7 +44,6 @@ export interface JoinDraft {
   nickname: string;
   region: string;
   isNative: boolean | null;
-  ageRange: string;
   consent: boolean;
 }
 

@@ -32,7 +32,6 @@ export class ContributorsService {
                 nickname: dto.nickname,
                 region: dto.region,
                 isNative: dto.isNative,
-                ageRange: dto.ageRange,
                 consentAt: new Date(),
                 consentVersion: dto.consentVersion ?? null,
             }),

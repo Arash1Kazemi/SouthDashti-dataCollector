@@ -14,7 +14,7 @@ docker-compose.override.yml   build sections, used automatically in a git clone
 
 ## How it works
 
-- **Contributors are anonymous**: nickname, region, native-speaker flag, age range, consent. The
+- **Contributors are anonymous**: nickname, region, native-speaker flag, consent. The
   browser keeps a random token; the server stores only its sha256.
 - **Tasks**: 50% statements, 35% Q&A (question and answer both translated), 15% review. The
   least-translated prompt is served first, so coverage stays even. Contributors can pick a type.

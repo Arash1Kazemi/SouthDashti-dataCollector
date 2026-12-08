@@ -1,4 +1,4 @@
 ﻿speaker_id,gender,age_range,village,native_dashti,consent_given,consent_date,consent_scope,notes
-web-a1a1a1a100,,51+,shahniya,yes,yes,2026-11-20,train_publish,web_collector; consent_version=v1
-web-b2b2b2b200,,31-50,shahniya,yes,yes,2026-11-20,train_publish,web_collector; consent_version=v1
-web-d4d4d4d400,,31-50,bordkhun,yes,yes,2026-11-10,,web_collector
+web-a1a1a1a100,,,shahniya,yes,yes,2026-11-20,train_publish,web_collector; consent_version=v1
+web-b2b2b2b200,,,shahniya,yes,yes,2026-11-20,train_publish,web_collector; consent_version=v1
+web-d4d4d4d400,,,bordkhun,yes,yes,2026-11-10,,web_collector
