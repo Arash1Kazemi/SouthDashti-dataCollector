@@ -20,6 +20,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Android: the open keyboard shrinks the page instead of covering it, so the
+  // short-screen rules in globals.css apply and the submit button stays reachable.
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#faf6ef" },
     { media: "(prefers-color-scheme: dark)", color: "#11181a" },

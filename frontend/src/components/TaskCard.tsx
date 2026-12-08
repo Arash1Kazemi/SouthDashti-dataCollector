@@ -76,6 +76,19 @@ function SaveError({ message }: { message: string | null }) {
   );
 }
 
+/**
+ * When the phone keyboard opens, scroll the box's block (its Persian sentence on top) to the
+ * top of what is left of the screen, so the sentence, the box and the submit button below it
+ * are in view together. Waits for the keyboard; does nothing on tall screens.
+ */
+function revealBlock(e: React.FocusEvent<HTMLTextAreaElement>) {
+  const block = e.currentTarget.closest(".block");
+  window.setTimeout(() => {
+    const visible = window.visualViewport?.height ?? window.innerHeight;
+    if (block && visible < 560) block.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, 350);
+}
+
 function KbdHint() {
   return (
     <div className="kbd-hint">
@@ -152,6 +165,7 @@ function TranslateTask({
         <textarea
           id="t-text"
           value={text}
+          onFocus={revealBlock}
           maxLength={1000}
           dir="rtl"
           aria-invalid={(missing && text.trim() === "") || undefined}
@@ -169,6 +183,7 @@ function TranslateTask({
           <textarea
             id="t-answer"
             value={answer}
+            onFocus={revealBlock}
             maxLength={1000}
             dir="rtl"
             aria-invalid={(missing && answer.trim() === "") || undefined}
@@ -258,7 +273,7 @@ function ReviewTask({
         {editing ? (
           <>
             <label htmlFor="r-text">نسخهٔ درست به دشتی</label>
-            <textarea id="r-text" value={text} maxLength={1000} dir="rtl" onChange={(e) => setText(e.target.value)} />
+            <textarea id="r-text" value={text} maxLength={1000} dir="rtl" onFocus={revealBlock} onChange={(e) => setText(e.target.value)} />
           </>
         ) : (
           <>
@@ -275,7 +290,7 @@ function ReviewTask({
           {editing ? (
             <>
               <label htmlFor="r-answer">جواب درست به دشتی</label>
-              <textarea id="r-answer" value={answer} maxLength={1000} dir="rtl" onChange={(e) => setAnswer(e.target.value)} />
+              <textarea id="r-answer" value={answer} maxLength={1000} dir="rtl" onFocus={revealBlock} onChange={(e) => setAnswer(e.target.value)} />
             </>
           ) : (
             <>

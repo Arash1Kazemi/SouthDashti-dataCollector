@@ -23,6 +23,14 @@
   --radius: 16px;
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(31, 42, 46, 0.06), 0 6px 24px rgba(31, 42, 46, 0.06);
+  /* Fluid sizes: the small value at a 320px phone, the large one from a 760px screen up,
+     growing smoothly in between. Phones get slightly smaller type, never a jump. */
+  --text-body: clamp(1.0625rem, 1.0170rem + 0.2273vw, 1.125rem); /* 17 -> 18px */
+  --text-prompt: clamp(1.25rem, 1.0682rem + 0.9091vw, 1.5rem); /* 20 -> 24px */
+  --text-write: clamp(1.125rem, 1.0341rem + 0.4545vw, 1.25rem); /* 18 -> 20px */
+  --text-title: clamp(1.125rem, 1.0341rem + 0.4545vw, 1.25rem); /* 18 -> 20px */
+  --gutter: clamp(12px, 9.09px + 0.9091vw, 16px);
+  --card-pad: clamp(16px, 7.27px + 2.7273vw, 28px);
   color-scheme: light;
 }
 
@@ -69,7 +77,7 @@ body {
   color: var(--text);
   font-family: var(--font-vazir), Tahoma, sans-serif;
   /* 18px body: many contributors are in their 40s, 50s and older. */
-  font-size: 18px;
+  font-size: var(--text-body);
   line-height: 1.8;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
@@ -105,7 +113,7 @@ p {
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 var(--gutter);
 }
 
 main {
@@ -201,15 +209,10 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 20px;
+  padding: var(--card-pad);
 }
 .card + .card {
   margin-top: 16px;
-}
-@media (min-width: 640px) {
-  .card {
-    padding: 28px;
-  }
 }
 
 .muted {
@@ -345,9 +348,9 @@ textarea:focus {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 textarea {
-  min-height: 120px;
+  min-height: 6.5em;
   resize: vertical;
-  font-size: 1.25rem;
+  font-size: var(--text-write);
   line-height: 1.9;
 }
 .field + .field {
@@ -614,12 +617,12 @@ table.board th {
 
 /* Writing screen: one right-aligned column, read top to bottom. */
 .task-title {
-  font-size: 1.25rem;
+  font-size: var(--text-title);
   font-weight: 700;
   margin-bottom: 14px;
 }
 .prompt {
-  font-size: 24px;
+  font-size: var(--text-prompt);
   font-weight: 600;
   line-height: 1.8;
   background: var(--surface-2);
@@ -777,77 +780,26 @@ kbd {
   overflow-x: auto;
 }
 
-/* ---------- phones ---------- */
-/* Tighter sizes so the sentence, the box and the submit button fit above an open keyboard.
-   Touch targets stay at least 44px; typed text stays above 16px (smaller makes iOS zoom). */
-@media (max-width: 639px) {
-  body {
-    font-size: 16px;
-    line-height: 1.7;
+/* ---------- short screens: phone keyboard open, or landscape ---------- */
+/* With the keyboard up only ~350-450px are left. Let the header scroll away and tighten the
+   gaps, so the sentence, the writing box and the submit button fit together. Sizes of text
+   and buttons don't change. (Android shrinks the page for the keyboard because of
+   interactiveWidget in layout.tsx; iOS keeps the full height and simply scrolls.) */
+@media (max-height: 560px) {
+  .site-header {
+    position: static;
   }
   main {
-    padding: 12px 0 32px;
-  }
-  .container {
-    padding: 0 12px;
-  }
-  .site-header .container {
-    min-height: 48px;
-  }
-  .brand {
-    font-size: 1rem;
-  }
-  .brand-mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    font-size: 0.9rem;
-  }
-  .nav a {
-    min-height: 44px;
-    padding-block: 4px;
-    font-size: 0.95rem;
-  }
-  .card {
-    padding: 14px;
-  }
-  .me-bar {
-    margin-bottom: 8px;
+    padding-top: 12px;
   }
   .task-title {
-    font-size: 1.05rem;
     margin-bottom: 8px;
   }
   .prompt {
-    font-size: 19px;
-    line-height: 1.7;
-    padding: 10px 14px;
+    padding-block: 8px;
     margin-bottom: 10px;
   }
-  .prompt-sm {
-    font-size: 1.05rem;
-  }
-  .source-text,
-  .dashti-text {
-    font-size: 1.1rem;
-  }
-  textarea {
-    min-height: 92px;
-    font-size: 1.1rem;
-    line-height: 1.8;
-    padding: 8px 12px;
-  }
-  .btn {
-    min-height: 44px;
-    padding: 6px 16px;
-  }
-  .btn-lg {
-    padding: 8px 20px;
-    font-size: 1rem;
-  }
-  .actions-stack,
-  .review-actions {
-    gap: 8px;
+  .actions-stack {
     margin-top: 12px;
   }
 }
