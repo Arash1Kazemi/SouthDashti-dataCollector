@@ -1,4 +1,5 @@
 import {
+    Check,
     Column,
     CreateDateColumn,
     Entity,
@@ -8,6 +9,7 @@ import {
     PrimaryGeneratedColumn,
     Unique,
 } from 'typeorm';
+import type { AdminReviewVerdict } from '../../../core/common/constants';
 import { Contributor } from '../../contributors/entities/contributor.entity';
 import { Prompt } from '../../prompts/entities/prompt.entity';
 
@@ -15,6 +17,7 @@ import { Prompt } from '../../prompts/entities/prompt.entity';
 @Entity('translations')
 @Unique('UQ_translations_once', ['promptId', 'contributorId'])
 @Index('IDX_translations_review_pick', ['reviewCount'])
+@Check('CHK_translations_admin_verdict', `"adminVerdict" IN ('approved', 'rejected')`)
 export class Translation {
     @PrimaryGeneratedColumn()
     id: number;
@@ -64,6 +67,9 @@ export class Translation {
     /** Includes edits: an edit means the reviewer would not keep the original as is. */
     @Column({ type: 'int', default: 0 })
     downVotes: number;
+
+    @Column({ type: 'varchar', length: 8, nullable: true })
+    adminVerdict: AdminReviewVerdict | null;
 
     @CreateDateColumn({ type: 'timestamptz' })
     createdAt: Date;

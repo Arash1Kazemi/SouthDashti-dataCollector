@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminKeyStore, api, ApiError, errorMessage, post } from "@/lib/api";
 import { faNum, REGION_LABELS } from "@/lib/labels";
 import type { FlaggedPrompt, Region } from "@/lib/types";
+import { AdminTranslationReviews } from "./AdminTranslationReviews";
 
 const FORMATS = [
   { format: "pairs", label: "جفت‌های فارسی→دشتی (JSONL)" },
@@ -164,6 +165,8 @@ export function Admin() {
           ))}
         </div>
       </section>
+
+      <AdminTranslationReviews />
 
       <section className="card">
         <h2>اضافه کردن جمله</h2>

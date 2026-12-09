@@ -34,6 +34,9 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 export const REVIEW_VERDICTS = ['up', 'down', 'edit'] as const;
 export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
 
+export const ADMIN_REVIEW_VERDICTS = ['approved', 'rejected'] as const;
+export type AdminReviewVerdict = (typeof ADMIN_REVIEW_VERDICTS)[number];
+
 /** A translation stops being offered for review once it has this many reviews. */
 export const MAX_REVIEWS_PER_TRANSLATION = 2;
 

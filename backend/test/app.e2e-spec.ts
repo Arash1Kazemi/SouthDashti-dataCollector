@@ -200,6 +200,43 @@ describe('Dashti collector (e2e)', () => {
         const me = await http().get('/api/contributors/me').set(as(author)).expect(200);
         expect(me.body.progress).toEqual({ translations: 2, reviews: 0, skips: 1 });
 
+        // Admin decisions apply to the submitted text and count once, independently of peer votes.
+        const admin = { 'x-admin-key': ADMIN_KEY };
+        const adminReviews = '/api/admin/reviews';
+        const qaReview = `${adminReviews}/${qaTr.body.id}`;
+        await http().get(adminReviews).expect(401);
+        await http().patch(qaReview).set(as(reviewer)).send({ verdict: 'approved' }).expect(401);
+        await http().patch(qaReview).set(admin).send({ verdict: 'up' }).expect(400);
+        const pendingUrl = `${adminReviews}?after=${stTr.body.id}`;
+        const pending = await http().get(pendingUrl).set(admin).expect(200);
+        expect(pending.body.items).toEqual([
+            {
+                id: qaTr.body.id,
+                faText: qa.body.faText,
+                faAnswer: qa.body.faAnswer,
+                text: `QUESTION ${run}`,
+                answerText: `ANSWER ${run}`,
+                region: 'shahniya',
+                verdict: null,
+            },
+        ]);
+        const currentReviewCount = async () =>
+            (await http().get('/api/stats').expect(200)).body.reviews;
+        const earlierReviewCount = await currentReviewCount();
+        await http().patch(qaReview).set(admin).send({ verdict: 'approved' }).expect(200);
+        await http().patch(qaReview).set(admin).send({ verdict: 'approved' }).expect(200);
+        const remaining = await http().get(pendingUrl).set(admin).expect(200);
+        expect(remaining.body.items).toEqual([]);
+        await http().patch(qaReview).set(admin).send({ verdict: 'rejected' }).expect(200);
+        const reviewed = await http().get(`${pendingUrl}&status=reviewed`).set(admin).expect(200);
+        expect(reviewed.body.items).toEqual([{ ...pending.body.items[0], verdict: 'rejected' }]);
+        expect(await currentReviewCount()).toBe(earlierReviewCount + 1);
+        const storedQa = await app
+            .get(DataSource)
+            .getRepository(Translation)
+            .findOneByOrFail({ id: qaTr.body.id });
+        expect(storedQa).toMatchObject({ reviewCount: 1, upVotes: 0, downVotes: 1 });
+
         // Admin
         await http().get('/api/admin/export?format=pairs').expect(401);
         await http().get('/api/admin/export?format=pairs').set('x-admin-key', 'wrong').expect(401);
@@ -324,10 +361,22 @@ describe('Dashti collector (e2e)', () => {
         const pairsText = async () =>
             (await http().get('/api/admin/export?format=pairs').set(admin).expect(200)).text;
         expect(await pairsText()).toContain(`"id":"t${tr.body.id}-e${rv.body.id}"`);
+        const queue = `/api/admin/reviews?after=${tr.body.id - 1}`;
+        const pending = await http().get(queue).set(admin).expect(200);
+        expect(pending.body.items).toEqual([
+            expect.objectContaining({ id: tr.body.id, text: raw }),
+        ]);
 
         // Withdrawal: the token stops working and the text and its edit leave every export.
         await http().post('/api/contributors/me/withdraw').set(as(author)).expect(204);
         await http().get('/api/contributors/me').set(as(author)).expect(401);
+        const withdrawn = await http().get(queue).set(admin).expect(200);
+        expect(withdrawn.body.items).toEqual([]);
+        await http()
+            .patch(`/api/admin/reviews/${tr.body.id}`)
+            .set(admin)
+            .send({ verdict: 'approved' })
+            .expect(404);
         const pairs = await pairsText();
         expect(pairs).not.toContain(`"id":"t${tr.body.id}"`);
         expect(pairs).not.toContain(`"id":"t${tr.body.id}-e`);

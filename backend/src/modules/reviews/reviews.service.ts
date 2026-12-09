@@ -5,8 +5,8 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import { NORMALIZATION_VERSION } from '../../core/common/constants';
+import { DataSource, IsNull, MoreThan, Not } from 'typeorm';
+import { NORMALIZATION_VERSION, type AdminReviewVerdict } from '../../core/common/constants';
 import { isUniqueViolation } from '../../core/common/pg-errors';
 import { normalizeText } from '../../core/common/text';
 import { Contributor } from '../contributors/entities/contributor.entity';
@@ -14,9 +14,63 @@ import { Translation } from '../translations/entities/translation.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { Review } from './entities/review.entity';
 
+const ADMIN_PAGE_SIZE = 10;
+
 @Injectable()
 export class ReviewsService {
     constructor(private readonly dataSource: DataSource) {}
+
+    async listForAdmin(reviewed: boolean, after = 0) {
+        const rows = await this.dataSource.getRepository(Translation).find({
+            where: {
+                id: MoreThan(after),
+                adminVerdict: reviewed ? Not(IsNull()) : IsNull(),
+                contributor: { withdrawnAt: IsNull() },
+            },
+            select: {
+                id: true,
+                text: true,
+                textRaw: true,
+                answerText: true,
+                answerTextRaw: true,
+                adminVerdict: true,
+                prompt: { faText: true, faAnswer: true },
+                contributor: { region: true },
+            },
+            relations: { prompt: true, contributor: true },
+            order: { id: 'ASC' },
+            take: ADMIN_PAGE_SIZE + 1,
+        });
+        const items = rows.slice(0, ADMIN_PAGE_SIZE).map((row) => ({
+            id: row.id,
+            faText: row.prompt.faText,
+            faAnswer: row.prompt.faAnswer,
+            text: row.textRaw ?? row.text,
+            answerText: row.answerTextRaw ?? row.answerText,
+            region: row.contributor.region,
+            verdict: row.adminVerdict,
+        }));
+        return {
+            items,
+            next: rows.length > ADMIN_PAGE_SIZE ? items[ADMIN_PAGE_SIZE - 1].id : null,
+        };
+    }
+
+    async setAdminVerdict(id: number, verdict: AdminReviewVerdict) {
+        const result = await this.dataSource
+            .createQueryBuilder()
+            .update(Translation)
+            .set({ adminVerdict: verdict })
+            .where('id = :id', { id })
+            .andWhere(
+                '"contributorId" IN (SELECT id FROM contributors WHERE "withdrawnAt" IS NULL)',
+            )
+            .execute();
+        if (!result.affected) {
+            throw new NotFoundException(`Translation ${id} not found`);
+        }
+        return { verdict };
+    }
 
     async create(me: Contributor, dto: CreateReviewDto): Promise<Review> {
         if (dto.verdict !== 'edit' && (dto.editedText || dto.editedAnswerText)) {

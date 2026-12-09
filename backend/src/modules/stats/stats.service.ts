@@ -22,7 +22,11 @@ export class StatsService {
                     (SELECT count(*) FROM prompts WHERE "isActive" AND kind = 'qa') AS qa,
                     (SELECT count(*) FROM prompts WHERE "isActive" AND "translationCount" > 0) AS covered,
                     (SELECT count(*) FROM translations) AS translations,
-                    (SELECT count(*) FROM reviews) AS reviews,
+                    (SELECT count(*) FROM reviews) + (
+                        SELECT count(*) FROM translations t
+                        JOIN contributors c ON c.id = t."contributorId"
+                        WHERE t."adminVerdict" IS NOT NULL AND c."withdrawnAt" IS NULL
+                    ) AS reviews,
                     (SELECT count(*) FROM contributors) AS contributors
             `),
             this.dataSource.query<
